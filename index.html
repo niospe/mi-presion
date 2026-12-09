@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi Presión</title>
+<meta name="description" content="Registro personal de presión arterial, remedios y recordatorios. Los datos quedan solo en este teléfono.">
+<meta name="theme-color" content="#c4122f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Presión">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* VOICE everyday, calm, one-handed: opened twice a day, half awake
+   IDEA the tensiometer display and the pill organiser: today's slots to tick
+   PICTURE the day as a list with large hanging times; history as a range chart
+   COLOUR white ground, ink, heart red; usual BP category colours
+   TYPE system UI, heavy weights for numbers
+   LAYOUT phone first, bottom tab bar, one column up to 560px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#12161c,#eef1f5);--mut:light-dark(#596473,#9aa5b3);--line:light-dark(#e2e5ea,#272d36);--soft:light-dark(#f3f4f6,#181c22);--red:light-dark(#c4122f,#ff5a6e);--ok:light-dark(#1f9d55,#3ecf7c);--warn:light-dark(#c26a00,#ffae4a);
+--c0:light-dark(#1f9d55,#3ecf7c);--c1:light-dark(#b88a00,#f2c230);--c2:light-dark(#e0660a,#ff9a3c);--c3:light-dark(#d0201f,#ff5a50);--c4:light-dark(#7a0b2e,#ff3d7f);--c5:light-dark(#2f6fd6,#6aa3ff)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 96px)}
+h1{font-size:30px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:20px;margin:26px 0 10px;font-weight:800}
+.date{color:var(--mut);font-size:15px;margin:2px 0 14px}
+.view{display:none}.view.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 6px);z-index:5}
+nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+nav button{border:0;background:none;color:var(--mut);font:inherit;font-size:13px;font-weight:600;min-height:52px;border-radius:12px;display:grid;place-items:center;gap:2px;cursor:pointer}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--red)}
+nav button.plus{background:var(--red);color:#fff}
+.card{background:var(--soft);border-radius:16px;padding:16px}
+.last{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+.bp{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.bp small{font-size:18px;font-weight:600;color:var(--mut);letter-spacing:0}
+.meta{font-size:14px;color:var(--mut)}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.prog{display:flex;gap:16px;flex-wrap:wrap;font-size:15px;color:var(--mut);margin:-2px 0 6px}
+.prog b{color:var(--ink)}
+.slot{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.slot .t{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.slot.late .t{color:var(--warn)}
+.items{display:grid;gap:8px}
+.it{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:10px 14px;min-height:56px;font:inherit;cursor:pointer}
+.it .ck{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--mut);display:grid;place-items:center}
+.it .ck svg{width:16px;height:16px;opacity:0}
+.it.done{border-color:transparent;background:color-mix(in srgb,var(--ok) 13%,var(--bg))}
+.it.done .ck{background:var(--ok);border-color:var(--ok);color:#fff}.it.done .ck svg{opacity:1}
+.it .tx{flex:1;display:grid;line-height:1.25}
+.it .tx span{font-size:14px;color:var(--mut)}
+.it.meas .ck{border-radius:8px}
+.empty{color:var(--mut);font-size:15px;padding:14px 0}
+/* medir */
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.num{display:grid;gap:6px;text-align:center;font-size:14px;font-weight:700;color:var(--mut)}
+.num input{font:inherit;font-size:44px;font-weight:800;text-align:center;color:var(--ink);background:var(--soft);border:2px solid transparent;border-radius:16px;height:84px;width:100%;font-variant-numeric:tabular-nums;padding:0}
+.num input::placeholder{color:color-mix(in srgb,var(--mut) 45%,transparent)}
+.num input:focus{outline:none;border-color:var(--red);background:var(--bg)}
+.num small{font-weight:400;font-size:13px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{font:inherit;font-weight:700;font-size:16px;min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+label.f{display:grid;gap:4px;font-size:15px;font-weight:600;margin-top:12px}
+input,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:1.5px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:12px;padding:10px 12px;min-height:48px;width:100%}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;color:var(--mut);min-height:44px;display:flex;align-items:center}
+.btn{font:inherit;font-weight:700;border-radius:14px;min-height:52px;padding:0 18px;cursor:pointer;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff;width:100%;font-size:19px;min-height:60px;margin-top:18px}
+.btn.sm{min-height:44px;font-size:15px;padding:0 14px}
+.btn.danger{color:var(--c3);border-color:color-mix(in srgb,var(--c3) 45%,transparent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.err{color:var(--c3);font-size:15px;font-weight:600;min-height:1.2em;margin:10px 0 0}
+.alert{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--c4) 14%,var(--bg));border:1.5px solid var(--c4);font-size:15px;margin-top:12px}
+/* historial */
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{flex:none;font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig{position:relative;height:260px;margin-top:10px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px system-ui,sans-serif;fill:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:14px;padding:12px}
+.stat .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat .l{font-size:14px;color:var(--mut);line-height:1.3}
+.log{display:grid}
+.lg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lg .v{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lg .d{font-size:14px;color:var(--mut);line-height:1.3}
+.lg .tag{font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--soft);color:var(--ink);white-space:nowrap}
+.ic{border:0;background:none;color:var(--mut);font:inherit;font-size:14px;min-height:40px;padding:0 6px;cursor:pointer;text-decoration:underline}
+pre{white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:300px;overflow:auto;margin:0 0 10px}
+/* ajustes */
+.box{border:1.5px solid var(--line);border-radius:16px;padding:14px}
+.times{display:flex;flex-wrap:wrap;gap:8px}
+.tm{display:flex;align-items:center;gap:2px;background:var(--soft);border-radius:12px;padding:2px 2px 2px 10px}
+.tm input{border:0;background:none;width:auto;min-height:44px;padding:0;font-weight:700}
+.tm button{border:0;background:none;color:var(--mut);font-size:22px;width:40px;height:44px;cursor:pointer}
+.med{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.med b{display:block}.med span{font-size:14px;color:var(--mut)}
+.fine{font-size:14px;color:var(--mut)}
+ol.fine{padding-left:20px;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:10px;font-size:15px;z-index:9;width:max-content;max-width:calc(100% - 32px)}
+.toast button{background:none;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);color:var(--bg);border-radius:10px;min-height:40px;padding:0 12px;font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<section class="view on" id="v-hoy">
+  <h1>Hoy</h1>
+  <p class="date" id="hoyDate"></p>
+  <div class="card last" id="lastCard"></div>
+  <div class="alert" id="crisis" hidden><b>Valores muy altos.</b> Descansá 5 minutos y medí de nuevo. Si sigue por encima de 180/120, o tenés dolor de pecho, falta de aire, debilidad o problemas para hablar, llamá a emergencias.</div>
+  <h2>Pendientes del día</h2>
+  <div class="prog" id="prog"></div>
+  <div id="day"></div>
+</section>
+
+<section class="view" id="v-medir">
+  <h1 id="medirT">Nueva medición</h1>
+  <p class="date">Escribí los números: el cursor pasa solo al siguiente.</p>
+  <form id="form" novalidate autocomplete="off">
+    <div class="nums">
+      <label class="num" for="fsys">Máxima<input id="fsys" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="next" placeholder="120"><small>sistólica</small></label>
+      <label class="num" for="fdia">Mínima<input id="fdia" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="next" placeholder="80"><small>diastólica</small></label>
+      <label class="num" for="fpul">Pulso<input id="fpul" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="done" placeholder="70"><small>latidos/min</small></label>
+    </div>
+    <h2 style="margin-top:22px">¿Ya tomaste la medicación?</h2>
+    <div class="seg" role="group" aria-label="Medicación">
+      <button type="button" data-m="con">Con medicación</button><button type="button" data-m="sin">Sin medicación</button>
+    </div>
+    <p class="hint" id="mHint"></p>
+    <details id="more"><summary>Fecha, brazo y nota</summary>
+      <label class="f" for="fts">Fecha y hora<input id="fts" type="datetime-local"></label>
+      <label class="f" for="farm">Brazo<select id="farm"><option value="">—</option><option>Izquierdo</option><option>Derecho</option></select></label>
+      <label class="f" for="fnote">Nota<input id="fnote" maxlength="140" placeholder="Ej.: después del café, con dolor de cabeza"></label>
+    </details>
+    <p class="err" id="ferr" role="alert"></p>
+    <button class="btn pri" id="fsave" type="submit">Guardar</button>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="fcancel" type="button" hidden>Cancelar edición</button></div>
+  </form>
+</section>
+
+<section class="view" id="v-hist">
+  <h1>Historial</h1>
+  <p class="date" id="histSub"></p>
+  <div class="tabs" id="rangeT"><button data-r="7">7 días</button><button data-r="30" aria-pressed="true">30 días</button><button data-r="90">90 días</button><button data-r="0">Todo</button></div>
+  <div class="tabs" id="medT" style="margin-top:8px"><button data-f="" aria-pressed="true">Todas</button><button data-f="con">Con medicación</button><button data-f="sin">Sin medicación</button></div>
+  <div class="fig"><svg id="svg" role="img" aria-label="Gráfico de mediciones"></svg></div>
+  <div class="legend" id="legend"></div>
+  <h2>Promedios</h2>
+  <div class="stats" id="stats"></div>
+  <h2>Mediciones</h2>
+  <div class="log" id="log"></div>
+  <h2>Informe para el médico</h2>
+  <pre id="report"></pre>
+  <div class="row"><button class="btn sm" id="share" type="button">Compartir</button><button class="btn sm" id="copy" type="button">Copiar</button></div>
+  <h2>Cómo leer los valores</h2>
+  <div id="ref"></div>
+  <p class="fine">Categorías de la American Heart Association (2017) para adultos. Una medición sola no es un diagnóstico; importa el promedio de varios días. No reemplaza la consulta médica.</p>
+</section>
+
+<section class="view" id="v-aj">
+  <h1>Ajustes</h1>
+  <p class="date">Todo queda guardado solo en este teléfono.</p>
+  <h2>Mediciones por día</h2>
+  <div class="box">
+    <div class="times" id="planT"></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="addPlan" type="button">+ Agregar horario</button></div>
+  </div>
+  <h2>Remedios</h2>
+  <div class="box">
+    <div id="medList"></div>
+    <form id="medForm" novalidate style="margin-top:6px">
+      <label class="f" for="mName">Remedio<input id="mName" maxlength="40" placeholder="Ej.: Losartán"></label>
+      <label class="f" for="mDose">Dosis<input id="mDose" maxlength="30" placeholder="Ej.: 50 mg, 1 comprimido"></label>
+      <div class="f" style="margin-top:12px;font-weight:600">Horarios</div>
+      <div class="times" id="mTimes" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="mAddT" type="button">+ Horario</button></div>
+      <p class="err" id="merr"></p>
+      <div class="row"><button class="btn sm" style="background:var(--ink);color:var(--bg);border-color:var(--ink)" type="submit" id="mSave">Agregar remedio</button><button class="btn sm" type="button" id="mCancel" hidden>Cancelar</button></div>
+    </form>
+  </div>
+  <h2>Recordatorios</h2>
+  <div class="box">
+    <p style="margin:0 0 10px">Los avisos los da el calendario del teléfono, así suenan aunque la app esté cerrada. Se crea una alarma diaria por cada horario de remedios y mediciones.</p>
+    <button class="btn sm" id="ics" type="button" style="background:var(--red);color:#fff;border-color:var(--red)">Agregar recordatorios al calendario</button>
+    <ol class="fine">
+      <li><b>iPhone:</b> hacelo desde Safari (no desde el ícono instalado). Tocá el botón y elegí "Agregar todo".</li>
+      <li><b>Android:</b> abrí el archivo descargado con la app Calendario. Si no lo toma, importalo desde calendar.google.com en la compu (Configuración → Importar).</li>
+      <li>Si cambiás horarios, borrá los eventos viejos "Mi Presión" del calendario y volvé a agregarlos.</li>
+    </ol>
+  </div>
+  <h2>Copia de seguridad</h2>
+  <div class="box">
+    <p class="fine" style="margin-top:0" id="bkInfo"></p>
+    <div class="row"><button class="btn sm" id="exp" type="button">Guardar copia</button><label class="btn sm" style="display:inline-flex;align-items:center" for="imp">Restaurar copia<input id="imp" type="file" accept="application/json,.json" hidden></label></div>
+    <p class="fine">Si borrás los datos del navegador o cambiás de teléfono, perdés todo. Guardá una copia cada tanto (en Archivos, Drive o mandándotela por mail).</p>
+  </div>
+  <h2>Instalar en el teléfono</h2>
+  <div class="box fine">
+    <b>iPhone:</b> en Safari, tocá Compartir → "Agregar a pantalla de inicio".<br>
+    <b>Android:</b> en Chrome, menú ⋮ → "Instalar app" o "Agregar a pantalla principal".
+  </div>
+  <h2>Borrar todo</h2>
+  <div class="row"><button class="btn sm danger" id="wipe" type="button">Borrar todos los datos</button></div>
+  <p class="fine" style="margin-top:30px">Para medir bien: 5 minutos sentado, espalda apoyada, pies en el piso, brazo a la altura del corazón. Hacé 2 tomas con 1 minuto de diferencia, sin café ni cigarrillo 30 minutos antes.</p>
+</section>
+</div>
+
+<nav aria-label="Secciones"><div class="in">
+  <button data-v="hoy" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12"/></svg>Hoy</button>
+  <button data-v="medir" class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Medir</button>
+  <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 20V10M12 20V4M18 20v-7"/></svg>Historial</button>
+  <button data-v="aj"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M4 6h2M14 12h6M4 12h6M10 18h10M4 18h2"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>Ajustes</button>
+</div></nav>
+
+<div class="toast" id="toast" role="status"><span id="ttxt"></span><button type="button" id="tundo">Deshacer</button></div>
+
+<script>
+{
+const KEY='mi-presion-v1',DAY=864e5,H=36e5;
+const CATS=[
+  {k:'Normal',r:'Menos de 120 y menos de 80',c:'--c0'},
+  {k:'Elevada',r:'120–129 y menos de 80',c:'--c1'},
+  {k:'Hipertensión etapa 1',r:'130–139 o 80–89',c:'--c2'},
+  {k:'Hipertensión etapa 2',r:'140 o más, o 90 o más',c:'--c3'},
+  {k:'Crisis hipertensiva',r:'Más de 180 y/o más de 120',c:'--c4'},
+  {k:'Baja',r:'Menos de 90 o menos de 60',c:'--c5'}];
+const cat=(s,d)=>s>180||d>120?4:s>=140||d>=90?3:s>=130||d>=80?2:s<90||d<60?5:s>=120?1:0;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const toLocal=t=>dkey(t)+'T'+pad(new Date(t).getHours())+':'+pad(new Date(t).getMinutes());
+const fmtD=t=>new Date(t).toLocaleDateString('es',{day:'numeric',month:'short'});
+const fmtT=t=>new Date(t).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
+const med=n=>n+(n===1?' medición':' mediciones');
+const pill=i=>`<span class="pill" style="background:var(${CATS[i].c})">${CATS[i].k}</span>`;
+const at=(t,hm)=>{const[h,m]=hm.split(':').map(Number);const d=new Date(t);d.setHours(h,m,0,0);return +d};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+let S={readings:[],meds:[],plan:['08:00','20:00'],doses:{},lastBackup:0};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S={...S,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar en el teléfono')}};
+navigator.storage?.persist?.().catch(()=>{});
+
+let view='hoy',range=30,filt='',editId=null,tsEdited=false,mState='',undoFn=null,toastT=0,medEdit=null,mTimes=['08:00'];
+
+/* ---------- navegación ---------- */
+function go(v){view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.v===v));
+  if(v==='medir'&&!editId)openForm();
+  if(history.replaceState)history.replaceState(null,'',v==='hoy'?location.pathname:'#'+v);
+  window.scrollTo(0,0);render()}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v!=='medir'){editId=null}go(b.dataset.v)}));
+
+/* ---------- hoy ---------- */
+function todayDoses(){return S.doses[dkey(Date.now())]||{}}
+function slots(){
+  const now=Date.now(),list=[];
+  const plan=[...S.plan].sort();
+  const today=S.readings.filter(r=>dkey(r.ts)===dkey(now));
+  plan.forEach((hm,i)=>{const st=at(now,hm)-2*H,en=i<plan.length-1?at(now,plan[i+1])-2*H:at(now,'23:59')+6e4;
+    const r=today.filter(x=>x.ts>=st&&x.ts<en).sort((a,b)=>b.ts-a.ts)[0];list.push({hm,kind:'m',done:!!r,r})});
+  const td=todayDoses();
+  for(const m of S.meds)for(const hm of m.times){const k=m.id+'@'+hm;list.push({hm,kind:'d',m,k,done:!!td[k],ts:td[k]})}
+  return list.sort((a,b)=>a.hm.localeCompare(b.hm)||(a.kind==='d'?-1:1))}
+
+function renderHoy(){
+  const now=Date.now();
+  $('hoyDate').textContent=new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'});
+  const last=[...S.readings].sort((a,b)=>b.ts-a.ts)[0];
+  if(last){const c=cat(last.sys,last.dia),ago=now-last.ts;
+    const when=ago<H?`hace ${Math.max(1,Math.round(ago/6e4))} min`:dkey(last.ts)===dkey(now)?`hoy ${fmtT(last.ts)}`:`${fmtD(last.ts)} ${fmtT(last.ts)}`;
+    $('lastCard').innerHTML=`<div><div class="bp">${+last.sys}/${+last.dia}</div><div class="meta">${last.pul?(+last.pul)+' lpm · ':''}${when}${last.med==='con'?' · con medicación':last.med==='sin'?' · sin medicación':''}</div></div><div>${pill(c)}</div>`;
+    $('crisis').hidden=!(c===4&&ago<6*H)}
+  else{$('lastCard').innerHTML=`<div><div class="bp" style="color:var(--mut)">–/–</div><div class="meta">Todavía no hay mediciones. Tocá <b>Medir</b> abajo para cargar la primera.</div></div>`;$('crisis').hidden=true}
+  const sl=slots(),ms=sl.filter(s=>s.kind==='m'),ds=sl.filter(s=>s.kind==='d');
+  $('prog').innerHTML=`<span><b>${ms.filter(s=>s.done).length} de ${ms.length}</b> mediciones</span>`+(ds.length?`<span><b>${ds.filter(s=>s.done).length} de ${ds.length}</b> tomas de remedios</span>`:'');
+  const groups={};sl.forEach(s=>(groups[s.hm]=groups[s.hm]||[]).push(s));
+  const hms=Object.keys(groups).sort();
+  $('day').innerHTML=hms.length?hms.map(hm=>{const late=at(now,hm)<now&&groups[hm].some(s=>!s.done);
+    return`<div class="slot${late?' late':''}"><div class="t">${hm}</div><div class="items">${groups[hm].map(s=>s.kind==='m'
+      ?`<button class="it meas${s.done?' done':''}" data-meas="1"><span class="ck">${CHECK}</span><span class="tx">Medir presión<span>${s.done?`${+s.r.sys}/${+s.r.dia} a las ${fmtT(s.r.ts)}`:late?'Pendiente, tocá para cargar':'Tocá para cargar'}</span></span></button>`
+      :`<button class="it${s.done?' done':''}" data-k="${esc(s.k)}"><span class="ck">${CHECK}</span><span class="tx">${esc(s.m.name)}<span>${esc(s.m.dose||'')}${s.done?(s.m.dose?' · ':'')+'tomado '+fmtT(s.ts):''}</span></span></button>`).join('')}</div></div>`}).join('')
+    :`<p class="empty">No hay horarios configurados. Agregalos en Ajustes.</p>`;
+  if(!S.meds.length)$('day').innerHTML+=`<p class="empty">¿Tomás medicación? Agregá tus remedios en <a href="#aj" data-go="aj">Ajustes</a> para marcar cada toma.</p>`}
+
+$('day').addEventListener('click',e=>{
+  const a=e.target.closest('[data-go]');if(a){e.preventDefault();go(a.dataset.go);return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.meas){editId=null;go('medir');return}
+  const k=b.dataset.k,day=dkey(Date.now());S.doses[day]=S.doses[day]||{};
+  const prev=S.doses[day][k];
+  if(prev)delete S.doses[day][k];else S.doses[day][k]=Date.now();
+  save();renderHoy();
+  toast(prev?'Toma desmarcada':'Toma registrada '+fmtT(Date.now()),()=>{if(prev)S.doses[day][k]=prev;else delete S.doses[day][k];save();renderHoy()})});
+
+/* ---------- medir ---------- */
+function inferMed(){
+  const td=todayDoses(),times=Object.values(td);
+  if(!S.meds.length)return['','Si no tomás medicación, dejalo sin marcar o elegí "Sin medicación".'];
+  if(times.length){const t=Math.max(...times);return['con',`Marcado solo: registraste una toma hoy a las ${fmtT(t)}.`]}
+  return['sin','Marcado solo: todavía no registraste tomas hoy.']}
+function setM(v){mState=v;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===v))}
+function openForm(r){
+  $('form').reset();$('ferr').textContent='';tsEdited=false;
+  if(r){editId=r.id;$('fsys').value=r.sys;$('fdia').value=r.dia;$('fpul').value=r.pul||'';$('fts').value=toLocal(r.ts);$('farm').value=r.arm||'';$('fnote').value=r.note||'';setM(r.med||'');$('mHint').textContent='';
+    $('medirT').textContent='Editar medición';$('fsave').textContent='Guardar cambios';$('fcancel').hidden=false;$('more').open=true}
+  else{editId=null;$('fts').value=toLocal(Date.now());const[m,h]=inferMed();setM(m);$('mHint').textContent=h;
+    const lastArm=[...S.readings].sort((a,b)=>b.ts-a.ts)[0]?.arm;if(lastArm)$('farm').value=lastArm;
+    $('medirT').textContent='Nueva medición';$('fsave').textContent='Guardar';$('fcancel').hidden=true;$('more').open=false;
+    setTimeout(()=>$('fsys').focus(),60)}}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{setM(mState===b.dataset.m?'':b.dataset.m);$('mHint').textContent=''}));
+const adv=(id,next,rule)=>$(id).addEventListener('input',e=>{const el=e.target,v=el.value.replace(/\D/g,'').slice(0,3);el.value=v;if(rule(v)){next?$(next).focus():el.blur()}});
+adv('fsys','fdia',v=>v.length===3||(v.length===2&&v[0]>'2'));
+adv('fdia','fpul',v=>v.length===3||(v.length===2&&v[0]!=='1'));
+adv('fpul',null,v=>v.length===3||(v.length===2&&v[0]!=='1'));
+$('fts').addEventListener('input',()=>tsEdited=true);
+$('fcancel').addEventListener('click',()=>{editId=null;go('hist')});
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const n=id=>parseInt($(id).value,10),sys=n('fsys'),dia=n('fdia'),pul=n('fpul');
+  const bad=!(sys>=60&&sys<=260)?'Revisá la máxima (entre 60 y 260).':!(dia>=30&&dia<=160)?'Revisá la mínima (entre 30 y 160).':sys<=dia?'La máxima tiene que ser mayor que la mínima.':$('fpul').value&&!(pul>=30&&pul<=220)?'Revisá el pulso (entre 30 y 220).':'';
+  if(bad){$('ferr').textContent=bad;return}
+  const old=editId&&S.readings.find(r=>r.id===editId);
+  const ts=tsEdited&&$('fts').value?+new Date($('fts').value):old?old.ts:Date.now();
+  const r={id:old?old.id:'r'+uid(),ts,sys,dia,pul:pul||0,med:mState,arm:$('farm').value,note:$('fnote').value.trim().slice(0,140)};
+  if(old)S.readings[S.readings.indexOf(old)]=r;else S.readings.push(r);
+  save();const was=editId;editId=null;
+  go(was?'hist':'hoy');toast(`Guardada ${sys}/${dia} · ${CATS[cat(sys,dia)].k}`,was?null:()=>{S.readings=S.readings.filter(x=>x.id!==r.id);save();render()})});
+
+/* ---------- historial ---------- */
+function inR(list,days,end=Date.now()){return list.filter(r=>days?r.ts>end-days*DAY&&r.ts<=end:true)}
+function avg(l){if(!l.length)return null;const a=k=>{const v=l.map(r=>+r[k]).filter(Boolean);return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):0};return{sys:a('sys'),dia:a('dia'),pul:a('pul'),n:l.length}}
+function filtered(){return S.readings.filter(r=>!filt||r.med===filt)}
+function drawChart(){
+  const s=$('svg'),W=s.clientWidth,Hh=s.clientHeight;if(!W||!Hh)return;
+  const list=inR(filtered(),range).sort((a,b)=>a.ts-b.ts);
+  const m={l:34,r:8,t:10,b:26},iw=W-m.l-m.r,ih=Hh-m.t-m.b;
+  const vals=list.flatMap(r=>[r.sys,r.dia]),lo=Math.min(50,...vals.map(v=>v-10)),hi=Math.max(170,...vals.map(v=>v+10));
+  const y=v=>m.t+ih*(1-(v-lo)/(hi-lo));
+  const t1=Date.now(),t0=range?t1-range*DAY:(list.length?Math.min(list[0].ts,t1-7*DAY):t1-30*DAY),x=t=>m.l+iw*(t-t0)/(t1-t0);
+  let g=`<rect x="${m.l}" y="${y(120)}" width="${iw}" height="${y(80)-y(120)}" fill="var(--c0)" opacity=".09"/>`;
+  for(let v=Math.ceil(lo/20)*20;v<=hi;v+=20)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  for(const v of[140,90])g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--c3)" stroke-dasharray="4 4" opacity=".6"/>`;
+  const days=(t1-t0)/DAY,step=Math.max(1,Math.ceil(days/(W<420?3:6)));
+  for(let i=0;i<days;i+=step){const t=t1-i*DAY;g+=`<text x="${Math.min(W-m.r-20,Math.max(m.l+20,x(t)))}" y="${Hh-6}" text-anchor="middle">${fmtD(t)}</text>`}
+  const bw=Math.max(3,Math.min(9,iw/Math.max(list.length,1)*.45));
+  for(const r of list){const c=`var(${CATS[cat(r.sys,r.dia)].c})`,cx=x(r.ts);
+    g+=`<line x1="${cx}" x2="${cx}" y1="${y(r.sys)}" y2="${y(r.dia)}" stroke="${c}" stroke-width="${bw}" stroke-linecap="round"${r.med==='sin'?' opacity=".55"':''}/>`}
+  if(!list.length)g+=`<text x="${m.l+iw/2}" y="${m.t+ih/2}" text-anchor="middle">Sin mediciones en este período</text>`;
+  s.innerHTML=g}
+const ro=new ResizeObserver(()=>{if(view==='hist')drawChart()});ro.observe($('svg'));
+
+function renderHist(){
+  const all=[...S.readings].sort((a,b)=>b.ts-a.ts),l=inR(all,range),fl=inR(filtered(),range);
+  $('histSub').textContent=all.length?`${med(all.length)} en total`:'Todavía no hay mediciones';
+  const per=range?`${range} días`:'todo';
+  const st=(lab,a)=>`<div class="stat" style="border-left:4px solid ${a?`var(${CATS[cat(a.sys,a.dia)].c})`:'var(--line)'}"><div class="v">${a?a.sys+'/'+a.dia:'–'}</div><div class="l">${lab}${a?`<br>${med(a.n)}${a.pul?' · pulso '+a.pul:''}`:''}</div></div>`;
+  $('stats').innerHTML=st(`Promedio, ${per}`,avg(fl))+st('Con medicación',avg(l.filter(r=>r.med==='con')))+st('Sin medicación',avg(l.filter(r=>r.med==='sin')))+st('Mañana (antes de 12 h)',avg(fl.filter(r=>new Date(r.ts).getHours()<12)));
+  const shown=inR(filtered(),range).sort((a,b)=>b.ts-a.ts).slice(0,150);
+  $('log').innerHTML=shown.length?shown.map(r=>`<div class="lg"><div class="v" style="color:var(${CATS[cat(r.sys,r.dia)].c})">${+r.sys}/${+r.dia}</div><div class="d">${fmtD(r.ts)} ${fmtT(r.ts)}${r.pul?' · '+(+r.pul)+' lpm':''} ${r.med?`<span class="tag">${r.med==='con'?'con med.':'sin med.'}</span>`:''}${r.note?'<br>'+esc(r.note):''}</div><div><button class="ic" data-e="${esc(r.id)}">Editar</button><button class="ic" data-d="${esc(r.id)}">Borrar</button></div></div>`).join(''):'<p class="empty">No hay mediciones para este filtro.</p>';
+  $('legend').innerHTML=CATS.map(c=>`<span><i style="background:var(${c.c})"></i>${c.k}</span>`).join('')+'<span>Barra: de la mínima a la máxima · más clara: sin medicación · franja verde 80–120 · punteada 140/90</span>';
+  $('ref').innerHTML=CATS.map((c,i)=>`<div class="med"><div>${pill(i)}</div><span>${c.r}</span></div>`).join('');
+  $('report').textContent=report();
+  drawChart()}
+document.querySelectorAll('#rangeT button').forEach(b=>b.addEventListener('click',()=>{range=+b.dataset.r;document.querySelectorAll('#rangeT button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderHist()}));
+document.querySelectorAll('#medT button').forEach(b=>b.addEventListener('click',()=>{filt=b.dataset.f;document.querySelectorAll('#medT button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderHist()}));
+$('log').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e){const r=S.readings.find(x=>x.id===b.dataset.e);if(r){go('medir');openForm(r)}}
+  if(b.dataset.d){const i=S.readings.findIndex(x=>x.id===b.dataset.d);if(i<0)return;const[r]=S.readings.splice(i,1);save();renderHist();
+    toast(`Borrada ${r.sys}/${r.dia}`,()=>{S.readings.push(r);save();render()})}});
+
+function report(){
+  const l=inR(S.readings,30);if(!l.length)return'Sin mediciones en los últimos 30 días.';
+  const a=avg(l),con=avg(l.filter(r=>r.med==='con')),sin=avg(l.filter(r=>r.med==='sin')),am=avg(l.filter(r=>new Date(r.ts).getHours()<12)),pm=avg(l.filter(r=>new Date(r.ts).getHours()>=18));
+  const mx=l.reduce((p,r)=>r.sys>p.sys?r:p),mn=l.reduce((p,r)=>r.sys<p.sys?r:p);
+  const cnt=CATS.map((c,i)=>[c.k,l.filter(r=>cat(r.sys,r.dia)===i).length]).filter(x=>x[1]);
+  const meds=S.meds.map(m=>`  ${m.name}${m.dose?' '+m.dose:''} — ${m.times.join(', ')}`);
+  const doseDays=Object.entries(S.doses).filter(([d])=>d>=dkey(Date.now()-29*DAY));
+  const expected=S.meds.reduce((s,m)=>s+m.times.length,0)*30,taken=doseDays.reduce((s,[,v])=>s+Object.keys(v).length,0);
+  return['REGISTRO DE PRESIÓN ARTERIAL',`${fmtD(Date.now()-30*DAY)} al ${fmtD(Date.now())} · ${med(l.length)}`,'',
+    `Promedio: ${a.sys}/${a.dia} mmHg${a.pul?' · pulso '+a.pul:''}`,
+    con?`Con medicación: ${con.sys}/${con.dia} (${med(con.n)})`:'',sin?`Sin medicación: ${sin.sys}/${sin.dia} (${med(sin.n)})`:'',
+    am?`Mañana: ${am.sys}/${am.dia} (${med(am.n)})`:'',pm?`Noche: ${pm.sys}/${pm.dia} (${med(pm.n)})`:'',
+    `Más alta: ${mx.sys}/${mx.dia}, ${fmtD(mx.ts)} ${fmtT(mx.ts)}`,`Más baja: ${mn.sys}/${mn.dia}, ${fmtD(mn.ts)} ${fmtT(mn.ts)}`,
+    '','Por categoría (AHA):',...cnt.map(([k,n])=>`  ${k}: ${n}`),
+    ...(meds.length?['','Medicación:',...meds,expected?`  Tomas registradas: ${taken} de ${expected} (30 días)`:'']:[]),
+    '','Detalle:',...[...l].sort((x,y)=>x.ts-y.ts).map(r=>`  ${fmtD(r.ts)} ${fmtT(r.ts)}  ${r.sys}/${r.dia}${r.pul?'  p'+r.pul:''}${r.med==='con'?'  con med.':r.med==='sin'?'  sin med.':''}${r.note?'  — '+r.note:''}`)
+  ].filter((x,i,arr)=>!(x===''&&arr[i-1]==='')).filter(x=>x!==undefined).join('\n')}
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(report());toast('Informe copiado')}catch(e){toast('No se pudo copiar')}});
+$('share').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({title:'Mi presión arterial',text:report()})}catch(e){}}else $('copy').click()});
+
+/* ---------- ajustes ---------- */
+const timeChip=(v,i,grp)=>`<span class="tm"><input type="time" value="${esc(v)}" data-${grp}="${i}" aria-label="Horario"><button type="button" data-${grp}x="${i}" aria-label="Quitar horario">×</button></span>`;
+function renderAj(){
+  $('planT').innerHTML=S.plan.length?S.plan.map((t,i)=>timeChip(t,i,'p')).join(''):'<span class="fine">Sin horarios de medición.</span>';
+  $('medList').innerHTML=S.meds.length?S.meds.map(m=>`<div class="med"><div><b>${esc(m.name)}</b><span>${esc(m.dose||'')}${m.dose?' · ':''}${m.times.map(esc).join(', ')}</span></div><div style="white-space:nowrap"><button class="ic" data-me="${esc(m.id)}">Editar</button><button class="ic" data-md="${esc(m.id)}">Borrar</button></div></div>`).join(''):'<p class="fine" style="margin:0">Todavía no agregaste remedios.</p>';
+  $('mTimes').innerHTML=mTimes.map((t,i)=>timeChip(t,i,'t')).join('');
+  $('bkInfo').textContent=S.lastBackup?`Última copia: ${fmtD(S.lastBackup)}.`:'Todavía no guardaste ninguna copia.'}
+$('planT').addEventListener('change',e=>{const i=e.target.dataset.p;if(i!==undefined&&e.target.value){S.plan[i]=e.target.value;S.plan.sort();save();renderAj()}});
+$('planT').addEventListener('click',e=>{const i=e.target.dataset.px;if(i!==undefined){S.plan.splice(+i,1);save();renderAj()}});
+$('addPlan').addEventListener('click',()=>{const last=S.plan.at(-1);let h=last?Math.min(23,+last.slice(0,2)+4):8;S.plan.push(pad(h)+':00');S.plan=[...new Set(S.plan)].sort();save();renderAj()});
+$('mTimes').addEventListener('change',e=>{const i=e.target.dataset.t;if(i!==undefined&&e.target.value)mTimes[i]=e.target.value});
+$('mTimes').addEventListener('click',e=>{const i=e.target.dataset.tx;if(i!==undefined){mTimes.splice(+i,1);renderAj()}});
+$('mAddT').addEventListener('click',()=>{const last=mTimes.at(-1);mTimes.push(last?pad(Math.min(23,+last.slice(0,2)+12))+':00':'08:00');renderAj()});
+function resetMed(){medEdit=null;mTimes=['08:00'];$('medForm').reset();$('mSave').textContent='Agregar remedio';$('mCancel').hidden=true;$('merr').textContent='';renderAj()}
+$('mCancel').addEventListener('click',resetMed);
+$('medForm').addEventListener('submit',e=>{e.preventDefault();
+  const name=$('mName').value.trim(),times=[...new Set(mTimes.filter(Boolean))].sort();
+  if(!name){$('merr').textContent='Poné el nombre del remedio.';return}
+  if(!times.length){$('merr').textContent='Agregá al menos un horario.';return}
+  const m={id:medEdit||'m'+uid(),name,dose:$('mDose').value.trim(),times};
+  const i=S.meds.findIndex(x=>x.id===m.id);if(i>=0)S.meds[i]=m;else S.meds.push(m);
+  save();toast(i>=0?'Remedio actualizado':`${name} agregado`);resetMed()});
+$('medList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.me){const m=S.meds.find(x=>x.id===b.dataset.me);if(!m)return;medEdit=m.id;$('mName').value=m.name;$('mDose').value=m.dose||'';mTimes=[...m.times];$('mSave').textContent='Guardar cambios';$('mCancel').hidden=false;renderAj();$('mName').focus()}
+  if(b.dataset.md){const i=S.meds.findIndex(x=>x.id===b.dataset.md);if(i<0)return;const[m]=S.meds.splice(i,1);save();renderAj();toast(`${m.name} borrado`,()=>{S.meds.splice(i,0,m);save();renderAj()})}});
+
+function download(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+$('ics').addEventListener('click',()=>{
+  const by={};for(const t of S.plan)(by[t]=by[t]||[]).push('Medir presión');
+  for(const m of S.meds)for(const t of m.times)(by[t]=by[t]||[]).push(m.name+(m.dose?' '+m.dose:''));
+  const ts=Object.keys(by).sort();if(!ts.length){toast('No hay horarios configurados');return}
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),d=dkey(Date.now()).replace(/-/g,'');
+  const e=s=>s.replace(/[\\;,]/g,m=>'\\'+m);
+  const ev=ts.map(t=>{const sum=by[t].length===1?by[t][0]:by[t].join(' + ');return['BEGIN:VEVENT',`UID:mi-presion-${t.replace(':','')}@mi-presion`,`DTSTAMP:${stamp}`,`DTSTART:${d}T${t.replace(':','')}00`,'DURATION:PT10M','RRULE:FREQ=DAILY',`SUMMARY:${e('Mi Presión: '+sum)}`,`DESCRIPTION:${e('Abrí Mi Presión y marcá lo que hiciste. '+location.href.split('#')[0])}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${e(sum)}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT'].join('\r\n')});
+  download('mi-presion-recordatorios.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mi Presion//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH',...ev,'END:VCALENDAR'].join('\r\n')+'\r\n','text/calendar');
+  toast(`${ts.length} recordatorios diarios creados`)});
+$('exp').addEventListener('click',()=>{S.lastBackup=Date.now();save();download(`mi-presion-copia-${dkey(Date.now())}.json`,JSON.stringify(S,null,1),'application/json');renderAj()});
+$('imp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.readings))throw 0;
+    const ids=new Set(S.readings.map(r=>r.id)),add=d.readings.filter(r=>r&&+r.sys&&+r.dia&&+r.ts&&!ids.has(r.id));
+    S.readings.push(...add);if(Array.isArray(d.meds)&&!S.meds.length)S.meds=d.meds;if(Array.isArray(d.plan)&&d.plan.length)S.plan=d.plan;
+    if(d.doses&&typeof d.doses==='object')for(const[k,v]of Object.entries(d.doses))S.doses[k]={...v,...(S.doses[k]||{})};
+    save();render();toast(`Copia restaurada: ${med(add.length)} nuevas`)}catch(err){toast('Ese archivo no es una copia válida')}
+  e.target.value=''});
+let wipeArm=0;
+$('wipe').addEventListener('click',()=>{if(Date.now()-wipeArm>4000){wipeArm=Date.now();$('wipe').textContent='Tocá de nuevo para confirmar';setTimeout(()=>$('wipe').textContent='Borrar todos los datos',4000);return}
+  const old=JSON.stringify(S);S={readings:[],meds:[],plan:['08:00','20:00'],doses:{},lastBackup:0};save();render();$('wipe').textContent='Borrar todos los datos';
+  toast('Datos borrados',()=>{S=JSON.parse(old);save();render()})});
+
+/* ---------- comunes ---------- */
+function toast(t,undo){$('ttxt').textContent=t;undoFn=undo||null;$('tundo').style.display=undo?'':'none';$('toast').style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').style.display='none';undoFn=null},5000)}
+$('tundo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').style.display='none'});
+function render(){if(view==='hoy')renderHoy();if(view==='hist')renderHist();if(view==='aj')renderAj()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+setInterval(()=>{if(view==='hoy'&&!document.hidden)renderHoy()},60000);
+
+const start=location.hash.slice(1);
+go(['medir','hist','aj'].includes(start)?start:'hoy');
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
