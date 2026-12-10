@@ -177,6 +177,7 @@ ol.fine{padding-left:20px;margin:6px 0}
   <div class="row"><button class="btn sm" id="share" type="button">Compartir</button><button class="btn sm" id="copy" type="button">Copiar</button></div>
   <h2>Cómo leer los valores</h2>
   <div id="ref"></div>
+  <p style="font-size:13px;color:var(--mut)">Según la Sociedad Argentina de Hipertensión. En casa, un promedio de 135/85 o más ya se considera alto: consultá con tu médico.</p>
   <p class="fine">Categorías de la American Heart Association (2017) para adultos. Una medición sola no es un diagnóstico; importa el promedio de varios días. No reemplaza la consulta médica.</p>
 </section>
 
@@ -249,13 +250,13 @@ ol.fine{padding-left:20px;margin:6px 0}
 {
 const KEY='mi-presion-v1',DAY=864e5,H=36e5;
 const CATS=[
-  {k:'Normal',r:'Menos de 120 y menos de 80',c:'--c0'},
-  {k:'Elevada',r:'120–129 y menos de 80',c:'--c1'},
-  {k:'Hipertensión etapa 1',r:'130–139 o 80–89',c:'--c2'},
-  {k:'Hipertensión etapa 2',r:'140 o más, o 90 o más',c:'--c3'},
-  {k:'Crisis hipertensiva',r:'Más de 180 y/o más de 120',c:'--c4'},
+  {k:'Normal',r:'Menos de 130 y menos de 85',c:'--c0'},
+  {k:'Normal alta',r:'130–139 o 85–89',c:'--c1'},
+  {k:'Hipertensión grado 1',r:'140–159 o 90–99',c:'--c2'},
+  {k:'Hipertensión grado 2 o más',r:'160 o más, o 100 o más',c:'--c3'},
+  {k:'Muy alta',r:'Más de 180 o más de 120',c:'--c4'},
   {k:'Baja',r:'Menos de 90 o menos de 60',c:'--c5'}];
-const cat=(s,d)=>s>180||d>120?4:s>=140||d>=90?3:s>=130||d>=80?2:s<90||d<60?5:s>=120?1:0;
+const cat=(s,d)=>s>180||d>120?4:s>=160||d>=100?3:s>=140||d>=90?2:s>=130||d>=85?1:s<90||d<60?5:0;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -340,7 +341,7 @@ function openForm(r){
   else{editId=null;$('fts').value=toLocal(Date.now());const[m,h]=inferMed();setM(m);$('mHint').textContent=h;
     const lastArm=[...S.readings].sort((a,b)=>b.ts-a.ts)[0]?.arm;if(lastArm)$('farm').value=lastArm;
     $('medirT').textContent='Nueva medición';$('fsave').textContent='Guardar';$('fcancel').hidden=true;$('more').open=false;
-    setTimeout(()=>$('fsys').focus(),60)}}
+    $('fsys').focus({preventScroll:true})}}
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{setM(mState===b.dataset.m?'':b.dataset.m);$('mHint').textContent=''}));
 const adv=(id,next,rule)=>$(id).addEventListener('input',e=>{const el=e.target,v=el.value.replace(/\D/g,'').slice(0,3);el.value=v;if(rule(v)){next?$(next).focus():el.blur()}});
 adv('fsys','fdia',v=>v.length===3||(v.length===2&&v[0]>'2'));
@@ -519,7 +520,7 @@ function report(){
     con?`Con medicación: ${con.sys}/${con.dia} (${med(con.n)})`:'',sin?`Sin medicación: ${sin.sys}/${sin.dia} (${med(sin.n)})`:'',
     am?`Mañana: ${am.sys}/${am.dia} (${med(am.n)})`:'',pm?`Noche: ${pm.sys}/${pm.dia} (${med(pm.n)})`:'',
     `Más alta: ${mx.sys}/${mx.dia}, ${fmtD(mx.ts)} ${fmtT(mx.ts)}`,`Más baja: ${mn.sys}/${mn.dia}, ${fmtD(mn.ts)} ${fmtT(mn.ts)}`,
-    '','Por categoría (AHA):',...cnt.map(([k,n])=>`  ${k}: ${n}`),
+    '','Por categoría (Sociedad Argentina de Hipertensión):',...cnt.map(([k,n])=>`  ${k}: ${n}`),
     ...(meds.length?['','Medicación:',...meds,expected?`  Tomas registradas: ${taken} de ${expected} (30 días)`:'']:[]),
     '','Detalle:',...[...l].sort((x,y)=>x.ts-y.ts).map(r=>`  ${fmtD(r.ts)} ${fmtT(r.ts)}  ${r.sys}/${r.dia}${r.pul?'  p'+r.pul:''}${r.med==='con'?'  con med.':r.med==='sin'?'  sin med.':''}${r.note?'  — '+r.note:''}`)
   ].filter((x,i,arr)=>!(x===''&&arr[i-1]==='')).filter(x=>x!==undefined).join('\n')}
