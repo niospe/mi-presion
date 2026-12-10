@@ -384,13 +384,27 @@ function exifDate(buf){
     return null}
   return null}
 
+// Pasa la foto a JPEG de hasta 2000 px (los dígitos LCD necesitan detalle). Si el navegador no decodifica con createImageBitmap, usa <img>.
 async function toJpeg(file){
-  const img=await createImageBitmap(file);const k=Math.min(1,1280/Math.max(img.width,img.height));
-  const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  let img;
+  try{img=await createImageBitmap(file)}catch(e){img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error('El teléfono no pudo abrir esta foto. Probá sacarla de nuevo desde la app.'));i.src=photoUrl})}
+  const w=img.width||img.naturalWidth,h=img.height||img.naturalHeight,k=Math.min(1,2000/Math.max(w,h));
+  const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close?.();
-  return c.toDataURL('image/jpeg',.85).split(',')[1]}
+  const d=c.toDataURL('image/jpeg',.9).split(',')[1];
+  if(!d||d.length<1000)throw new Error('La foto quedó vacía al procesarla.');
+  return d}
 
-const PROMPT='Esta es una foto de la pantalla de un tensiómetro digital. Leé los tres valores que muestra: la presión sistólica (SYS, el número de arriba, el más grande), la diastólica (DIA, el del medio) y el pulso (PULSE o PUL, el de abajo, suele ser más chico). Si algún valor no se lee con claridad o no aparece, devolvé 0 en ese campo. En "nota" poné una frase corta solo si hubo algún problema para leer la pantalla; si no, dejala vacía.';
+const PROMPT=`Esta es una foto, sacada con el celular, de la pantalla de un tensiómetro digital de brazo (por ejemplo un Omron). La pantalla es un LCD con dígitos de siete segmentos, a veces con reflejos, sombras o en ángulo, y la foto puede estar girada.
+
+Leé los tres números que muestra la pantalla:
+- sys: presión sistólica o máxima. Es el número de arriba, el más grande, junto a la etiqueta SYS. Suele estar entre 80 y 220.
+- dia: presión diastólica o mínima. Es el número del medio, junto a DIA. Suele estar entre 40 y 130.
+- pul: pulso. Es el número de abajo, más chico, junto a PULSE, PUL o un corazón. Suele estar entre 40 y 150.
+
+En siete segmentos es fácil confundir 1 con 7, 5 con 6, 8 con 0 o 9, y 3 con 9: mirá qué segmentos están encendidos. Ignorá los segmentos apagados que se ven tenues. Si la pantalla muestra también fecha u hora, no las confundas con las mediciones.
+
+Si un número no se puede leer, poné 0 en ese campo. En "nota" describí en una frase qué ves en la pantalla (por ejemplo "142 / 88 / pulso 75, con reflejo arriba") y, si algo no se leyó, por qué.`;
 const SCHEMA={type:'object',properties:{sys:{type:'integer'},dia:{type:'integer'},pul:{type:'integer'},nota:{type:'string'}},required:['sys','dia','pul','nota'],additionalProperties:false};
 
 async function readDisplay(b64,key){
@@ -401,7 +415,7 @@ async function readDisplay(b64,key){
     const res=await client.beta.messages.create({
       model:'claude-opus-5-5',max_tokens:4000,
       betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
-      output_config:{effort:'low',format:{type:'json_schema',schema:SCHEMA}},
+      output_config:{effort:'medium',format:{type:'json_schema',schema:SCHEMA}},
       messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:PROMPT}]}]});
     if(res.stop_reason==='refusal')throw new Error('No se pudo leer esta foto.');
     if(res.stop_reason==='max_tokens')throw new Error('La lectura quedó incompleta. Probá de nuevo.');
@@ -410,10 +424,11 @@ async function readDisplay(b64,key){
     return JSON.parse(txt);
   }catch(e){
     if(e instanceof Anthropic.AuthenticationError)throw new Error('La clave de API no es válida. Revisala en Ajustes.');
+    if(e instanceof Anthropic.BadRequestError&&/credit|balance/i.test(e.error?.error?.message||e.message||''))throw new Error('La cuenta de Anthropic no tiene saldo. Cargá crédito en console.anthropic.com (Billing).');
     if(e instanceof Anthropic.PermissionDeniedError)throw new Error('La clave no tiene permiso para usar este modelo.');
     if(e instanceof Anthropic.RateLimitError)throw new Error('Demasiados pedidos seguidos. Esperá un momento.');
     if(e instanceof Anthropic.APIConnectionError)throw new Error('Sin conexión. Copiá los números mirando la foto.');
-    if(e instanceof Anthropic.APIError)throw new Error('Anthropic devolvió un error ('+(e.status||'?')+'). Probá de nuevo.');
+    if(e instanceof Anthropic.APIError){const m=e.error?.error?.message||e.message||'';throw new Error(`Anthropic devolvió un error${e.status?' '+e.status:''}${m?': '+m:''}.`)}
     throw e}}
 
 $('fphoto').addEventListener('change',async e=>{
@@ -426,9 +441,13 @@ $('fphoto').addEventListener('change',async e=>{
   if(!ts&&f.lastModified&&Math.abs(Date.now()-f.lastModified)>2*6e4){ts=f.lastModified;src='La foto no tiene fecha EXIF; usé la del archivo'}
   if(ts&&ts<=Date.now()+6e4){$('fts').value=toLocal(ts);tsEdited=true;$('more').open=true;$('pdate').textContent=`${src}: ${fmtD(ts)} ${fmtT(ts)}. Revisala abajo si hace falta.`;if(!editId){const[m,h]=inferMed(ts);setM(m);$('mHint').textContent=h}}
   else $('pdate').textContent='La foto no tiene fecha: se usa la hora actual.';
+  lastPhoto=f;readPhoto(f,run)});
+let lastPhoto=null;
+async function readPhoto(f,run){
   const key=getKey();
   if(!key){$('pread').textContent='Copiá los números mirando la foto. Para que se carguen solos, agregá tu clave de Claude en Ajustes.';$('fsys').focus();return}
   $('pread').innerHTML='<span class="spin"></span><span>Leyendo los números…</span>';
+  const retry=' <button type="button" class="ic" id="pretry">Leer de nuevo</button>';
   try{
     const b64=await toJpeg(f);
     const v=await readDisplay(b64,key);
@@ -436,9 +455,10 @@ $('fphoto').addEventListener('change',async e=>{
     const ok=n=>Number.isInteger(n)&&n>0;
     if(ok(v.sys))$('fsys').value=v.sys;if(ok(v.dia))$('fdia').value=v.dia;if(ok(v.pul))$('fpul').value=v.pul;
     const miss=[!ok(v.sys)&&'máxima',!ok(v.dia)&&'mínima',!ok(v.pul)&&'pulso'].filter(Boolean);
-    $('pread').textContent=(miss.length===3?'No pude leer los números. Copialos mirando la foto.':miss.length?`Leído de la foto. Faltó: ${miss.join(', ')}. Completalo y revisá antes de guardar.`:'Leído de la foto. Revisá que coincida antes de guardar.')+(v.nota?' '+v.nota:'');
+    $('pread').innerHTML='<span>'+esc((miss.length===3?'No pude leer los números.':miss.length?`Leído de la foto. Faltó: ${miss.join(', ')}.`:'Leído de la foto. Revisá que coincida antes de guardar.')+(v.nota?' Claude vio: '+v.nota:''))+'</span>'+(miss.length?retry:'');
     (miss.length?$(miss[0]==='máxima'?'fsys':miss[0]==='mínima'?'fdia':'fpul'):$('fsave')).focus();
-  }catch(err){if(run!==photoRun)return;$('pread').textContent=(err&&err.message?err.message:'No se pudo leer la foto.')+' Podés copiar los números a mano.'}});
+  }catch(err){if(run!==photoRun)return;$('pread').innerHTML='<span>'+esc((err&&err.message?err.message:'No se pudo leer la foto.')+' Podés copiar los números a mano.')+'</span>'+retry}}
+$('pread').addEventListener('click',e=>{if(e.target.id==='pretry'&&lastPhoto)readPhoto(lastPhoto,photoRun)});
 
 function renderKey(){const k=getKey();$('akInfo').textContent=k?`Clave guardada (termina en ${k.slice(-4)}).`:'Sin clave: las fotos se cargan con su hora, y los números a mano.';$('akey').value=''}
 $('akSave').addEventListener('click',()=>{const k=$('akey').value.trim();if(!/^sk-ant-/.test(k)){toast('Esa clave no parece válida (empieza con sk-ant-)');return}try{localStorage.setItem(AKEY,k)}catch(e){}renderKey();toast('Clave guardada')});
