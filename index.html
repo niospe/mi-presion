@@ -73,6 +73,10 @@ input,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);b
 details{margin-top:14px}summary{cursor:pointer;font-weight:600;color:var(--mut);min-height:44px;display:flex;align-items:center}
 .btn{font:inherit;font-weight:700;border-radius:14px;min-height:52px;padding:0 18px;cursor:pointer;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
 .btn.pri{background:var(--red);border-color:var(--red);color:#fff;width:100%;font-size:19px;min-height:60px;margin-top:18px}
+.take{width:100%;margin-top:12px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;border-color:var(--red);color:var(--red)}
+.take svg{width:22px;height:22px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pick .btn{flex:1 1 40%}
 .btn.sm{min-height:44px;font-size:15px;padding:0 14px}
 .btn.danger{color:var(--c3);border-color:color-mix(in srgb,var(--c3) 45%,transparent)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -127,6 +131,8 @@ ol.fine{padding-left:20px;margin:6px 0}
   <h1>Hoy</h1>
   <p class="date" id="hoyDate"></p>
   <div class="card last" id="lastCard"></div>
+  <button class="btn take" id="take" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M8.5 8.5l7 7"/></svg>Tomé la pastilla</button>
+  <div class="pick" id="takePick" hidden></div>
   <div class="alert" id="crisis" hidden><b>Valores muy altos.</b> Descansá 5 minutos y medí de nuevo. Si sigue por encima de 180/120, o tenés dolor de pecho, falta de aire, debilidad o problemas para hablar, llamá a emergencias.</div>
   <h2>Pendientes del día</h2>
   <div class="prog" id="prog"></div>
@@ -295,6 +301,8 @@ function slots(){
     const r=today.filter(x=>x.ts>=st&&x.ts<en).sort((a,b)=>b.ts-a.ts)[0];list.push({hm,kind:'m',done:!!r,r})});
   const td=todayDoses();
   for(const m of S.meds)for(const hm of m.times){const k=m.id+'@'+hm;list.push({hm,kind:'d',m,k,done:!!td[k],ts:td[k]})}
+  for(const[k,ts]of Object.entries(td)){if(!k.includes('@+'))continue;const id=k.split('@')[0];
+    list.push({hm:fmtT(ts),kind:'d',m:S.meds.find(x=>x.id===id)||{name:'Pastilla',dose:''},k,done:true,ts})}
   return list.sort((a,b)=>a.hm.localeCompare(b.hm)||(a.kind==='d'?-1:1))}
 
 function renderHoy(){
@@ -327,10 +335,24 @@ $('day').addEventListener('click',e=>{
   save();renderHoy();
   toast(prev?'Toma desmarcada':'Toma registrada '+fmtT(Date.now()),()=>{if(prev)S.doses[day][k]=prev;else delete S.doses[day][k];save();renderHoy()})});
 
+function takeNow(m){
+  const now=Date.now(),day=dkey(now),td=S.doses[day]=S.doses[day]||{};
+  let k;
+  if(m){const pend=m.times.filter(hm=>!td[m.id+'@'+hm]).sort((a,b)=>Math.abs(at(now,a)-now)-Math.abs(at(now,b)-now));
+    k=pend.length&&Math.abs(at(now,pend[0])-now)<=6*H?m.id+'@'+pend[0]:m.id+'@+'+now}
+  else k='x@+'+now;
+  td[k]=now;$('takePick').hidden=true;save();renderHoy();
+  toast(`Toma${m?' de '+m.name:''} registrada ${fmtT(now)}`,()=>{delete td[k];save();renderHoy()})}
+$('take').addEventListener('click',()=>{
+  if(S.meds.length<2)return takeNow(S.meds[0]);
+  const p=$('takePick');if(!p.hidden){p.hidden=true;return}
+  p.innerHTML=S.meds.map(m=>`<button class="btn sm" type="button" data-tm="${esc(m.id)}">${esc(m.name)}${m.dose?' '+esc(m.dose):''}</button>`).join('');p.hidden=false});
+$('takePick').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(b)takeNow(S.meds.find(m=>m.id===b.dataset.tm))});
+
 /* ---------- medir ---------- */
 function inferMed(at=Date.now()){
   const today=dkey(at)===dkey(Date.now()),times=Object.values(S.doses[dkey(at)]||{}).filter(t=>t<=at+6e4);
-  if(!S.meds.length)return['','Si no tomás medicación, dejalo sin marcar o elegí "Sin medicación".'];
+  if(!S.meds.length&&!times.length)return['','Si no tomás medicación, dejalo sin marcar o elegí "Sin medicación".'];
   if(times.length){const t=Math.max(...times);return['con',`Marcado solo: registraste una toma ${today?'hoy':'ese día'} a las ${fmtT(t)}.`]}
   return['sin',`Marcado solo: no hay tomas registradas ${today?'hoy':'ese día'} antes de esa hora.`]}
 function setM(v){mState=v;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===v))}
@@ -514,7 +536,7 @@ function report(){
   const cnt=CATS.map((c,i)=>[c.k,l.filter(r=>cat(r.sys,r.dia)===i).length]).filter(x=>x[1]);
   const meds=S.meds.map(m=>`  ${m.name}${m.dose?' '+m.dose:''} — ${m.times.join(', ')}`);
   const doseDays=Object.entries(S.doses).filter(([d])=>d>=dkey(Date.now()-29*DAY));
-  const expected=S.meds.reduce((s,m)=>s+m.times.length,0)*30,taken=doseDays.reduce((s,[,v])=>s+Object.keys(v).length,0);
+  const expected=S.meds.reduce((s,m)=>s+m.times.length,0)*30,taken=doseDays.reduce((s,[,v])=>s+Object.keys(v).filter(k=>!k.includes('@+')).length,0);
   return['REGISTRO DE PRESIÓN ARTERIAL',`${fmtD(Date.now()-30*DAY)} al ${fmtD(Date.now())} · ${med(l.length)}`,'',
     `Promedio: ${a.sys}/${a.dia} mmHg${a.pul?' · pulso '+a.pul:''}`,
     con?`Con medicación: ${con.sys}/${con.dia} (${med(con.n)})`:'',sin?`Sin medicación: ${sin.sys}/${sin.dia} (${med(sin.n)})`:'',
