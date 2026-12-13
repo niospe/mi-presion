@@ -67,6 +67,7 @@ nav button.plus{background:var(--red);color:#fff}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button{font:inherit;font-weight:700;font-size:16px;min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hempty p{margin:0}.hempty .btn{margin-top:14px}
 .hint{font-size:14px;color:var(--mut);margin:6px 0 0}
 label.f{display:grid;gap:4px;font-size:15px;font-weight:600;margin-top:12px}
 input,select{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:1.5px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:12px;padding:10px 12px;min-height:48px;width:100%}
@@ -121,18 +122,13 @@ pre{white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:12px;
 .tm button{border:0;background:none;color:var(--mut);font-size:22px;width:40px;height:44px;cursor:pointer}
 .med{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .med b{display:block}.med span{font-size:14px;color:var(--mut)}
+.med span.pill{color:#fff;font-size:13px}
+#ref .med>div{flex:none}#ref .med>span{text-align:right}
+body.typing nav{display:none}
 .fine{font-size:14px;color:var(--mut)}
 ol.fine{padding-left:20px;margin:6px 0}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:10px;font-size:15px;z-index:9;width:max-content;max-width:calc(100% - 32px)}
 .toast button{background:none;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);color:var(--bg);border-radius:10px;min-height:40px;padding:0 12px;font:inherit;cursor:pointer}
-.photobtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:14px;border-style:dashed;font-size:17px}
-.photobtn svg{width:24px;height:24px}
-.pwrap{margin:-4px 0 14px}
-#pimg{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:14px;background:var(--soft)}
-.reading{display:flex;align-items:center;gap:8px}
-.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--red);animation:sp 1s linear infinite;flex:none}
-@keyframes sp{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){.spin{animation:none}}
 :focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
 </style>
 </head>
@@ -166,9 +162,6 @@ ol.fine{padding-left:20px;margin:6px 0}
   <h1 id="medirT">Nueva medición</h1>
   <p class="date">Escribí los números: el cursor pasa solo al siguiente.</p>
   <form id="form" novalidate autocomplete="off">
-    <label class="btn photobtn" for="fphoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Cargar con foto</label>
-    <input id="fphoto" type="file" accept="image/*" hidden>
-    <div class="pwrap" id="pwrap" hidden><img id="pimg" alt="Foto del tensiómetro"><p class="hint" id="pdate"></p><p class="hint reading" id="pread"></p></div>
     <div class="nums">
       <label class="num" for="fsys">Máxima<input id="fsys" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="next" placeholder="120"><small>sistólica</small></label>
       <label class="num" for="fdia">Mínima<input id="fdia" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="next" placeholder="80"><small>diastólica</small></label>
@@ -193,6 +186,8 @@ ol.fine{padding-left:20px;margin:6px 0}
 <section class="view" id="v-hist">
   <h1>Historial</h1>
   <p class="date" id="histSub"></p>
+  <div class="card hempty" id="histEmpty" hidden><p>Acá vas a ver el gráfico, los promedios y el informe para el médico cuando cargues tus mediciones.</p><button class="btn pri" type="button" data-go="medir">Cargar primera medición</button></div>
+  <div id="histFull">
   <div class="tabs" id="rangeT"><button data-r="7">7 días</button><button data-r="30" aria-pressed="true">30 días</button><button data-r="90">90 días</button><button data-r="0">Todo</button></div>
   <div class="tabs" id="medT" style="margin-top:8px"><button data-f="" aria-pressed="true">Todas</button><button data-f="con">Con medicación</button><button data-f="sin">Sin medicación</button></div>
   <div class="fig"><svg id="svg" role="img" aria-label="Gráfico de mediciones"></svg></div>
@@ -204,10 +199,10 @@ ol.fine{padding-left:20px;margin:6px 0}
   <h2>Informe para el médico</h2>
   <pre id="report"></pre>
   <div class="row"><button class="btn sm" id="share" type="button">Compartir</button><button class="btn sm" id="copy" type="button">Copiar</button></div>
+  </div>
   <h2>Cómo leer los valores</h2>
   <div id="ref"></div>
-  <p style="font-size:13px;color:var(--mut)">Según la Sociedad Argentina de Hipertensión. En casa, un promedio de 135/85 o más ya se considera alto: consultá con tu médico.</p>
-  <p class="fine">Categorías de la American Heart Association (2017) para adultos. Una medición sola no es un diagnóstico; importa el promedio de varios días. No reemplaza la consulta médica.</p>
+  <p class="fine">Categorías de la Sociedad Argentina de Hipertensión para adultos, pensadas para mediciones en el consultorio. Medida en casa, el límite es más bajo: un promedio de 135/85 o más ya se considera alto. Una medición sola no es un diagnóstico; importa el promedio de varios días. No reemplaza la consulta médica.</p>
 </section>
 
 <section class="view" id="v-aj">
@@ -240,14 +235,6 @@ ol.fine{padding-left:20px;margin:6px 0}
       <li><b>Android:</b> abrí el archivo descargado con la app Calendario. Si no lo toma, importalo desde calendar.google.com en la compu (Configuración → Importar).</li>
       <li>Si cambiás horarios, borrá los eventos viejos "Mi Presión" del calendario y volvé a agregarlos.</li>
     </ol>
-  </div>
-  <h2>Lectura automática de fotos</h2>
-  <div class="box">
-    <p style="margin:0 0 6px">Para leer los números de la foto, la app usa Claude, la IA de Anthropic. Necesitás una clave de API propia: la creás en console.anthropic.com, en "API Keys". Cada foto cuesta alrededor de 1 a 2 centavos de dólar.</p>
-    <label class="f" for="akey">Clave de API<input id="akey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."></label>
-    <div class="row" style="margin-top:10px"><button class="btn sm" id="akSave" type="button">Guardar clave</button><button class="btn sm" id="akDel" type="button">Quitar</button></div>
-    <p class="fine" id="akInfo"></p>
-    <p class="fine">La clave queda solo en este teléfono y no se incluye en la copia de seguridad. Sin clave igual podés cargar con foto: se toma la hora de la foto y copiás los números mirándola. Al leer una foto, la imagen se envía a Anthropic.</p>
   </div>
   <h2>Copia de seguridad</h2>
   <div class="box">
@@ -401,7 +388,7 @@ function inferMed(at=Date.now()){
   return['sin',`Marcado solo: no hay tomas registradas ${today?'hoy':'ese día'} antes de esa hora.`]}
 function setM(v){mState=v;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===v))}
 function openForm(r){
-  $('form').reset();$('ferr').textContent='';tsEdited=false;clearPhoto();
+  $('form').reset();$('ferr').textContent='';tsEdited=false;
   if(r){editId=r.id;$('fsys').value=r.sys;$('fdia').value=r.dia;$('fpul').value=r.pul||'';$('fts').value=toLocal(r.ts);$('farm').value=r.arm||'';$('fnote').value=r.note||'';setM(r.med||'');$('mHint').textContent='';
     $('medirT').textContent='Editar medición';$('fsave').textContent='Guardar cambios';$('fcancel').hidden=false;$('more').open=true}
   else{editId=null;$('fts').value=toLocal(Date.now());const[m,h]=inferMed();setM(m);$('mHint').textContent=h;
@@ -428,109 +415,7 @@ $('form').addEventListener('submit',e=>{
   const g=grouped().find(x=>x.parts.includes(r));
   go(was?'hist':'hoy');toast(g.parts.length>1?`Guardada ${sys}/${dia} · promedio de ${g.parts.length}: ${g.sys}/${g.dia} · ${CATS[cat(g.sys,g.dia)].k}`:`Guardada ${sys}/${dia} · ${CATS[cat(sys,dia)].k}`,was?null:()=>{S.readings=S.readings.filter(x=>x.id!==r.id);save();render()})});
 
-/* ---------- foto ---------- */
-const AKEY='mi-presion-apikey';
-const getKey=()=>{try{return localStorage.getItem(AKEY)||''}catch(e){return''}};
-let photoUrl=null,photoRun=0;
-function clearPhoto(){photoRun++;if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;$('pwrap').hidden=true;$('pdate').textContent='';$('pread').textContent=''}
-
-// Busca la fecha EXIF (DateTimeOriginal) en JPEG o HEIC: localiza el bloque "Exif\0\0" y lee el TIFF que sigue.
-function exifDate(buf){
-  const b=new Uint8Array(buf),dv=new DataView(buf);
-  for(let i=0;i<b.length-14;i++){
-    if(b[i]!==0x45||b[i+1]!==0x78||b[i+2]!==0x69||b[i+3]!==0x66||b[i+4]!==0||b[i+5]!==0)continue;
-    const t=i+6,le=b[t]===0x49&&b[t+1]===0x49;
-    if(!le&&!(b[t]===0x4d&&b[t+1]===0x4d))continue;
-    const u16=o=>dv.getUint16(t+o,le),u32=o=>dv.getUint32(t+o,le);
-    if(u16(2)!==42)continue;
-    const tags=ifd=>{const out={};if(t+ifd+2>b.length)return out;const n=u16(ifd);for(let k=0;k<n;k++){const e=ifd+2+k*12;if(t+e+12>b.length)break;out[u16(e)]={type:u16(e+2),count:u32(e+4),val:u32(e+8)}}return out};
-    const str=tg=>{if(!tg||tg.type!==2)return null;const o=tg.count>4?tg.val:null;if(o===null||t+o+19>b.length)return null;let s='';for(let k=0;k<19;k++)s+=String.fromCharCode(b[t+o+k]);return s};
-    const ifd0=tags(u32(4)),ex=ifd0[0x8769]?tags(ifd0[0x8769].val):{};
-    const s=str(ex[0x9003])||str(ex[0x9004])||str(ifd0[0x0132]);
-    const m=s&&s.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
-    if(m){const d=new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]);if(!isNaN(d)&&+m[1]>2000)return +d}
-    return null}
-  return null}
-
-// Pasa la foto a JPEG de hasta 2000 px (los dígitos LCD necesitan detalle). Si el navegador no decodifica con createImageBitmap, usa <img>.
-async function toJpeg(file){
-  let img;
-  try{img=await createImageBitmap(file)}catch(e){img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error('El teléfono no pudo abrir esta foto. Probá sacarla de nuevo desde la app.'));i.src=photoUrl})}
-  const w=img.width||img.naturalWidth,h=img.height||img.naturalHeight,k=Math.min(1,2000/Math.max(w,h));
-  const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close?.();
-  const d=c.toDataURL('image/jpeg',.9).split(',')[1];
-  if(!d||d.length<1000)throw new Error('La foto quedó vacía al procesarla.');
-  return d}
-
-const PROMPT=`Esta es una foto, sacada con el celular, de la pantalla de un tensiómetro digital de brazo (por ejemplo un Omron). La pantalla es un LCD con dígitos de siete segmentos, a veces con reflejos, sombras o en ángulo, y la foto puede estar girada.
-
-Leé los tres números que muestra la pantalla:
-- sys: presión sistólica o máxima. Es el número de arriba, el más grande, junto a la etiqueta SYS. Suele estar entre 80 y 220.
-- dia: presión diastólica o mínima. Es el número del medio, junto a DIA. Suele estar entre 40 y 130.
-- pul: pulso. Es el número de abajo, más chico, junto a PULSE, PUL o un corazón. Suele estar entre 40 y 150.
-
-En siete segmentos es fácil confundir 1 con 7, 5 con 6, 8 con 0 o 9, y 3 con 9: mirá qué segmentos están encendidos. Ignorá los segmentos apagados que se ven tenues. Si la pantalla muestra también fecha u hora, no las confundas con las mediciones.
-
-Si un número no se puede leer, poné 0 en ese campo. En "nota" describí en una frase qué ves en la pantalla (por ejemplo "142 / 88 / pulso 75, con reflejo arriba") y, si algo no se leyó, por qué.`;
-const SCHEMA={type:'object',properties:{sys:{type:'integer'},dia:{type:'integer'},pul:{type:'integer'},nota:{type:'string'}},required:['sys','dia','pul','nota'],additionalProperties:false};
-
-async function readDisplay(b64,key){
-  const {default:Anthropic}=await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.14.0/+esm');
-  // La clave es del propio usuario y queda en su teléfono: por eso se permite el uso desde el navegador.
-  const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true,maxRetries:1});
-  try{
-    const res=await client.beta.messages.create({
-      model:'claude-opus-5-5',max_tokens:4000,
-      betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
-      output_config:{effort:'medium',format:{type:'json_schema',schema:SCHEMA}},
-      messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:PROMPT}]}]});
-    if(res.stop_reason==='refusal')throw new Error('No se pudo leer esta foto.');
-    if(res.stop_reason==='max_tokens')throw new Error('La lectura quedó incompleta. Probá de nuevo.');
-    const txt=res.content.find(c=>c.type==='text')?.text;
-    if(!txt)throw new Error('No llegó respuesta. Probá de nuevo.');
-    return JSON.parse(txt);
-  }catch(e){
-    if(e instanceof Anthropic.AuthenticationError)throw new Error('La clave de API no es válida. Revisala en Ajustes.');
-    if(e instanceof Anthropic.BadRequestError&&/credit|balance/i.test(e.error?.error?.message||e.message||''))throw new Error('La cuenta de Anthropic no tiene saldo. Cargá crédito en console.anthropic.com (Billing).');
-    if(e instanceof Anthropic.PermissionDeniedError)throw new Error('La clave no tiene permiso para usar este modelo.');
-    if(e instanceof Anthropic.RateLimitError)throw new Error('Demasiados pedidos seguidos. Esperá un momento.');
-    if(e instanceof Anthropic.APIConnectionError)throw new Error('Sin conexión. Copiá los números mirando la foto.');
-    if(e instanceof Anthropic.APIError){const m=e.error?.error?.message||e.message||'';throw new Error(`Anthropic devolvió un error${e.status?' '+e.status:''}${m?': '+m:''}.`)}
-    throw e}}
-
-$('fphoto').addEventListener('change',async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  clearPhoto();const run=photoRun;
-  photoUrl=URL.createObjectURL(f);$('pimg').src=photoUrl;$('pwrap').hidden=false;
-  // Hora: EXIF primero, después la fecha del archivo.
-  let ts=null,src='';
-  try{ts=exifDate(await f.arrayBuffer());if(ts)src='Hora tomada de la foto'}catch(err){}
-  if(!ts&&f.lastModified&&Math.abs(Date.now()-f.lastModified)>2*6e4){ts=f.lastModified;src='La foto no tiene fecha EXIF; usé la del archivo'}
-  if(ts&&ts<=Date.now()+6e4){$('fts').value=toLocal(ts);tsEdited=true;$('more').open=true;$('pdate').textContent=`${src}: ${fmtD(ts)} ${fmtT(ts)}. Revisala abajo si hace falta.`;if(!editId){const[m,h]=inferMed(ts);setM(m);$('mHint').textContent=h}}
-  else $('pdate').textContent='La foto no tiene fecha: se usa la hora actual.';
-  lastPhoto=f;readPhoto(f,run)});
-let lastPhoto=null;
-async function readPhoto(f,run){
-  const key=getKey();
-  if(!key){$('pread').textContent='Copiá los números mirando la foto. Para que se carguen solos, agregá tu clave de Claude en Ajustes.';$('fsys').focus();return}
-  $('pread').innerHTML='<span class="spin"></span><span>Leyendo los números…</span>';
-  const retry=' <button type="button" class="ic" id="pretry">Leer de nuevo</button>';
-  try{
-    const b64=await toJpeg(f);
-    const v=await readDisplay(b64,key);
-    if(run!==photoRun)return;
-    const ok=n=>Number.isInteger(n)&&n>0;
-    if(ok(v.sys))$('fsys').value=v.sys;if(ok(v.dia))$('fdia').value=v.dia;if(ok(v.pul))$('fpul').value=v.pul;
-    const miss=[!ok(v.sys)&&'máxima',!ok(v.dia)&&'mínima',!ok(v.pul)&&'pulso'].filter(Boolean);
-    $('pread').innerHTML='<span>'+esc((miss.length===3?'No pude leer los números.':miss.length?`Leído de la foto. Faltó: ${miss.join(', ')}.`:'Leído de la foto. Revisá que coincida antes de guardar.')+(v.nota?' Claude vio: '+v.nota:''))+'</span>'+(miss.length?retry:'');
-    (miss.length?$(miss[0]==='máxima'?'fsys':miss[0]==='mínima'?'fdia':'fpul'):$('fsave')).focus();
-  }catch(err){if(run!==photoRun)return;$('pread').innerHTML='<span>'+esc((err&&err.message?err.message:'No se pudo leer la foto.')+' Podés copiar los números a mano.')+'</span>'+retry}}
-$('pread').addEventListener('click',e=>{if(e.target.id==='pretry'&&lastPhoto)readPhoto(lastPhoto,photoRun)});
-
-function renderKey(){const k=getKey();$('akInfo').textContent=k?`Clave guardada (termina en ${k.slice(-4)}).`:'Sin clave: las fotos se cargan con su hora, y los números a mano.';$('akey').value=''}
-$('akSave').addEventListener('click',()=>{const k=$('akey').value.trim();if(!/^sk-ant-/.test(k)){toast('Esa clave no parece válida (empieza con sk-ant-)');return}try{localStorage.setItem(AKEY,k)}catch(e){}renderKey();toast('Clave guardada')});
-$('akDel').addEventListener('click',()=>{try{localStorage.removeItem(AKEY)}catch(e){}renderKey();toast('Clave quitada')});
+try{localStorage.removeItem('mi-presion-apikey')}catch(e){}
 
 /* ---------- historial ---------- */
 function inR(list,days,end=Date.now()){return list.filter(r=>days?r.ts>end-days*DAY&&r.ts<=end:true)}
@@ -558,6 +443,7 @@ const ro=new ResizeObserver(()=>{if(view==='hist')drawChart()});ro.observe($('sv
 function renderHist(){
   const all=grouped().reverse(),l=inR(all,range),fl=inR(filtered(),range);
   $('histSub').textContent=all.length?`${med(all.length)} en total`:'Todavía no hay mediciones';
+  $('histEmpty').hidden=!!all.length;$('histFull').hidden=!all.length;
   const per=range?`${range} días`:'todo';
   const st=(lab,a)=>`<div class="stat" style="border-left:4px solid ${a?`var(${CATS[cat(a.sys,a.dia)].c})`:'var(--line)'}"><div class="v">${a?a.sys+'/'+a.dia:'–'}</div><div class="l">${lab}${a?`<br>${med(a.n)}${a.pul?' · pulso '+a.pul:''}`:''}</div></div>`;
   $('stats').innerHTML=st(`Promedio, ${per}`,avg(fl))+st('Con medicación',avg(l.filter(r=>r.med==='con')))+st('Sin medicación',avg(l.filter(r=>r.med==='sin')))+st('Mañana (antes de 12 h)',avg(fl.filter(r=>new Date(r.ts).getHours()<12)));
@@ -572,6 +458,7 @@ function renderHist(){
   drawChart()}
 document.querySelectorAll('#rangeT button').forEach(b=>b.addEventListener('click',()=>{range=+b.dataset.r;document.querySelectorAll('#rangeT button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderHist()}));
 document.querySelectorAll('#medT button').forEach(b=>b.addEventListener('click',()=>{filt=b.dataset.f;document.querySelectorAll('#medT button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderHist()}));
+$('histEmpty').addEventListener('click',e=>{if(e.target.closest('[data-go]')){editId=null;go('medir')}});
 $('log').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.e){const r=S.readings.find(x=>x.id===b.dataset.e);if(r){go('medir');openForm(r)}}
   if(b.dataset.d){const i=S.readings.findIndex(x=>x.id===b.dataset.d);if(i<0)return;const[r]=S.readings.splice(i,1);save();renderHist();
@@ -605,7 +492,6 @@ function renderAj(){
   $('planT').innerHTML=S.plan.length?S.plan.map((t,i)=>timeChip(t,i,'p')).join(''):'<span class="fine">Sin horarios de medición.</span>';
   $('medList').innerHTML=S.meds.length?S.meds.map(m=>`<div class="med"><div><b>${esc(m.name)}</b><span>${esc(m.dose||'')}${m.dose?' · ':''}${m.times.map(esc).join(', ')}</span></div><div style="white-space:nowrap"><button class="ic" data-me="${esc(m.id)}">Editar</button><button class="ic" data-md="${esc(m.id)}">Borrar</button></div></div>`).join(''):'<p class="fine" style="margin:0">Todavía no agregaste remedios.</p>';
   $('mTimes').innerHTML=mTimes.map((t,i)=>timeChip(t,i,'t')).join('');
-  renderKey();
   $('bkInfo').textContent=S.lastBackup?`Última copia: ${fmtD(S.lastBackup)}.`:'Todavía no guardaste ninguna copia.'}
 $('planT').addEventListener('change',e=>{const i=e.target.dataset.p;if(i!==undefined&&e.target.value){S.plan[i]=e.target.value;S.plan.sort();save();renderAj()}});
 $('planT').addEventListener('click',e=>{const i=e.target.dataset.px;if(i!==undefined){S.plan.splice(+i,1);save();renderAj()}});
@@ -652,6 +538,10 @@ $('wipe').addEventListener('click',()=>{if(Date.now()-wipeArm>4000){wipeArm=Date
 /* ---------- comunes ---------- */
 function toast(t,undo){$('ttxt').textContent=t;undoFn=undo||null;$('tundo').style.display=undo?'':'none';$('toast').style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').style.display='none';undoFn=null},5000)}
 $('tundo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').style.display='none'});
+// En iPhone la barra fija sube con el teclado y tapa Guardar: se oculta mientras se escribe.
+document.addEventListener('focusin',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select'))document.body.classList.add('typing')});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement.matches('input,textarea,select'))document.body.classList.remove('typing')},50));
+
 /* ---------- instalar ---------- */
 const INSTX='mi-presion-inst-x';
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
