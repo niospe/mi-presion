@@ -563,6 +563,8 @@ function report(){
   const cnt=CATS.map((c,i)=>[c.k,l.filter(r=>cat(r.sys,r.dia)===i).length]).filter(x=>x[1]);
   const meds=S.meds.map(m=>`  ${m.name}${m.dose?' '+m.dose:''} — ${m.times.join(', ')}`);
   const doseDays=Object.entries(S.doses).filter(([d])=>d>=dkey(Date.now()-29*DAY));
+  const doseEv=doseDays.flatMap(([,v])=>Object.entries(v).map(([k,ts])=>{const m=S.meds.find(x=>x.id===k.split('@')[0]);
+    return{ts,t:`Tomó ${m?m.name+(m.dose?' '+m.dose:''):'la pastilla'}`}})).filter(e=>e.ts>Date.now()-30*DAY);
   const expected=S.meds.reduce((s,m)=>s+m.times.length,0)*30,taken=doseDays.reduce((s,[,v])=>s+Object.keys(v).filter(k=>!k.includes('@+')).length,0);
   return['REGISTRO DE PRESIÓN ARTERIAL',`${fmtD(Date.now()-30*DAY)} al ${fmtD(Date.now())} · ${med(l.length)}`,'',
     `Promedio: ${a.sys}/${a.dia} mmHg${a.pul?' · pulso '+a.pul:''}`,
@@ -571,7 +573,7 @@ function report(){
     `Más alta: ${mx.sys}/${mx.dia}, ${fmtD(mx.ts)} ${fmtT(mx.ts)}`,`Más baja: ${mn.sys}/${mn.dia}, ${fmtD(mn.ts)} ${fmtT(mn.ts)}`,
     '','Por categoría (Sociedad Argentina de Hipertensión):',...cnt.map(([k,n])=>`  ${k}: ${n}`),
     ...(meds.length?['','Medicación:',...meds,expected?`  Tomas registradas: ${taken} de ${expected} (30 días)`:'']:[]),
-    '','Detalle:',...[...l].sort((x,y)=>x.ts-y.ts).map(r=>`  ${fmtD(r.ts)} ${fmtT(r.ts)}  ${r.sys}/${r.dia}${r.pul?'  p'+r.pul:''}${r.med==='con'?'  con med.':r.med==='sin'?'  sin med.':''}${r.note?'  — '+r.note:''}`)
+    '',doseEv.length?'Detalle (mediciones y tomas de remedios):':'Detalle:',...[...l.map(r=>({ts:r.ts,t:`${r.sys}/${r.dia}${r.parts.length>1?' (prom. de '+r.parts.length+')':''}${r.pul?'  p'+r.pul:''}${r.med==='con'?'  con med.':r.med==='sin'?'  sin med.':''}${r.note?'  — '+r.note:''}`})),...doseEv].sort((x,y)=>x.ts-y.ts).map(e=>`  ${fmtD(e.ts)} ${fmtT(e.ts)}  ${e.t}`)
   ].filter((x,i,arr)=>!(x===''&&arr[i-1]==='')).filter(x=>x!==undefined).join('\n')}
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(report());toast('Informe copiado')}catch(e){toast('No se pudo copiar')}});
 $('share').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({title:'Mi presión arterial',text:report()})}catch(e){}}else $('copy').click()});
