@@ -1,4 +1,4 @@
-const CACHE = 'mi-presion-v6';
+const CACHE = 'mi-presion-v7';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
