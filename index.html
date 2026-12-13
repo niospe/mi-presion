@@ -77,6 +77,10 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;color:var(--mut);
 .take svg{width:22px;height:22px}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .pick .btn{flex:1 1 40%}
+.inst{border:1.5px solid var(--red);border-radius:16px;padding:14px;margin-bottom:14px;display:grid;gap:10px}
+.inst b{display:block;font-size:17px}.inst span{display:block;color:var(--mut);font-size:14px;margin-top:2px}
+.btn.pri2{background:var(--red);border-color:var(--red);color:#fff}
+.steps{margin:0;padding-left:22px;font-size:15px;line-height:1.5}
 .btn.sm{min-height:44px;font-size:15px;padding:0 14px}
 .btn.danger{color:var(--c3);border-color:color-mix(in srgb,var(--c3) 45%,transparent)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -98,6 +102,8 @@ svg text{font:12px system-ui,sans-serif;fill:var(--mut)}
 .lg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .lg .v{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lg .d{font-size:14px;color:var(--mut);line-height:1.3}
+.lg.sub{padding:4px 0 4px 18px;border-bottom:1px dashed var(--line)}
+.lg.sub .v{font-size:16px;font-weight:600;color:var(--mut)}
 .lg .tag{font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--soft);color:var(--ink);white-space:nowrap}
 .ic{border:0;background:none;color:var(--mut);font:inherit;font-size:14px;min-height:40px;padding:0 6px;cursor:pointer;text-decoration:underline}
 pre{white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:300px;overflow:auto;margin:0 0 10px}
@@ -130,6 +136,11 @@ ol.fine{padding-left:20px;margin:6px 0}
 <section class="view on" id="v-hoy">
   <h1>Hoy</h1>
   <p class="date" id="hoyDate"></p>
+  <div class="inst" id="inst" hidden>
+    <div><b>Instalá Mi Presión en tu celular</b><span>Se abre como una app, sin barra del navegador, y tus datos quedan más seguros.</span></div>
+    <div class="row"><button class="btn sm pri2" id="instBtn" type="button">Instalar</button><button class="btn sm" id="instX" type="button">Ahora no</button></div>
+    <ol class="steps" id="instSteps" hidden></ol>
+  </div>
   <div class="card last" id="lastCard"></div>
   <button class="btn take" id="take" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M8.5 8.5l7 7"/></svg>Tomé la pastilla</button>
   <div class="pick" id="takePick" hidden></div>
@@ -234,8 +245,9 @@ ol.fine{padding-left:20px;margin:6px 0}
   </div>
   <h2>Instalar en el teléfono</h2>
   <div class="box fine">
-    <b>iPhone:</b> en Safari, tocá Compartir → "Agregar a pantalla de inicio".<br>
-    <b>Android:</b> en Chrome, menú ⋮ → "Instalar app" o "Agregar a pantalla principal".
+    <p style="margin-top:0" id="instState"></p>
+    <div class="row"><button class="btn sm" id="instBtn2" type="button">Instalar la app</button></div>
+    <ol class="steps" id="instSteps2" hidden></ol>
   </div>
   <h2>Borrar todo</h2>
   <div class="row"><button class="btn sm danger" id="wipe" type="button">Borrar todos los datos</button></div>
@@ -264,6 +276,16 @@ const CATS=[
   {k:'Baja',r:'Menos de 90 o menos de 60',c:'--c5'}];
 const cat=(s,d)=>s>180||d>120?4:s>=160||d>=100?3:s>=140||d>=90?2:s>=130||d>=85?1:s<90||d<60?5:0;
 const $=id=>document.getElementById(id);
+const JOIN=5*6e4;
+function grouped(list=S.readings){
+  const out=[];
+  for(const r of[...list].sort((a,b)=>a.ts-b.ts)){const g=out[out.length-1];
+    if(g&&r.ts-g.parts[0].ts<=JOIN)g.parts.push(r);else out.push({parts:[r]})}
+  return out.map(({parts})=>{if(parts.length===1)return{...parts[0],parts};
+    const a=k=>{const v=parts.map(r=>+r[k]).filter(Boolean);return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):0};
+    return{id:'g'+parts[0].id,ts:parts[0].ts,sys:a('sys'),dia:a('dia'),pul:a('pul'),med:(parts.find(r=>r.med)||{}).med||'',
+      arm:(parts.find(r=>r.arm)||{}).arm||'',note:[...new Set(parts.map(r=>r.note).filter(Boolean))].join(' · '),parts}})}
+const avgOf=r=>r.parts.length>1?` · promedio de ${r.parts.length}`:'';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -296,7 +318,7 @@ function todayDoses(){return S.doses[dkey(Date.now())]||{}}
 function slots(){
   const now=Date.now(),list=[];
   const plan=[...S.plan].sort();
-  const today=S.readings.filter(r=>dkey(r.ts)===dkey(now));
+  const today=grouped().filter(r=>dkey(r.ts)===dkey(now));
   plan.forEach((hm,i)=>{const st=at(now,hm)-2*H,en=i<plan.length-1?at(now,plan[i+1])-2*H:at(now,'23:59')+6e4;
     const r=today.filter(x=>x.ts>=st&&x.ts<en).sort((a,b)=>b.ts-a.ts)[0];list.push({hm,kind:'m',done:!!r,r})});
   const td=todayDoses();
@@ -308,10 +330,10 @@ function slots(){
 function renderHoy(){
   const now=Date.now();
   $('hoyDate').textContent=new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'});
-  const last=[...S.readings].sort((a,b)=>b.ts-a.ts)[0];
+  const last=grouped().pop();
   if(last){const c=cat(last.sys,last.dia),ago=now-last.ts;
     const when=ago<H?`hace ${Math.max(1,Math.round(ago/6e4))} min`:dkey(last.ts)===dkey(now)?`hoy ${fmtT(last.ts)}`:`${fmtD(last.ts)} ${fmtT(last.ts)}`;
-    $('lastCard').innerHTML=`<div><div class="bp">${+last.sys}/${+last.dia}</div><div class="meta">${last.pul?(+last.pul)+' lpm · ':''}${when}${last.med==='con'?' · con medicación':last.med==='sin'?' · sin medicación':''}</div></div><div>${pill(c)}</div>`;
+    $('lastCard').innerHTML=`<div><div class="bp">${+last.sys}/${+last.dia}</div><div class="meta">${last.pul?(+last.pul)+' lpm · ':''}${when}${avgOf(last)}${last.med==='con'?' · con medicación':last.med==='sin'?' · sin medicación':''}</div></div><div>${pill(c)}</div>`;
     $('crisis').hidden=!(c===4&&ago<6*H)}
   else{$('lastCard').innerHTML=`<div><div class="bp" style="color:var(--mut)">–/–</div><div class="meta">Todavía no hay mediciones. Tocá <b>Medir</b> abajo para cargar la primera.</div></div>`;$('crisis').hidden=true}
   const sl=slots(),ms=sl.filter(s=>s.kind==='m'),ds=sl.filter(s=>s.kind==='d');
@@ -381,7 +403,8 @@ $('form').addEventListener('submit',e=>{
   const r={id:old?old.id:'r'+uid(),ts,sys,dia,pul:pul||0,med:mState,arm:$('farm').value,note:$('fnote').value.trim().slice(0,140)};
   if(old)S.readings[S.readings.indexOf(old)]=r;else S.readings.push(r);
   save();const was=editId;editId=null;
-  go(was?'hist':'hoy');toast(`Guardada ${sys}/${dia} · ${CATS[cat(sys,dia)].k}`,was?null:()=>{S.readings=S.readings.filter(x=>x.id!==r.id);save();render()})});
+  const g=grouped().find(x=>x.parts.includes(r));
+  go(was?'hist':'hoy');toast(g.parts.length>1?`Guardada ${sys}/${dia} · promedio de ${g.parts.length}: ${g.sys}/${g.dia} · ${CATS[cat(g.sys,g.dia)].k}`:`Guardada ${sys}/${dia} · ${CATS[cat(sys,dia)].k}`,was?null:()=>{S.readings=S.readings.filter(x=>x.id!==r.id);save();render()})});
 
 /* ---------- foto ---------- */
 const AKEY='mi-presion-apikey';
@@ -490,7 +513,7 @@ $('akDel').addEventListener('click',()=>{try{localStorage.removeItem(AKEY)}catch
 /* ---------- historial ---------- */
 function inR(list,days,end=Date.now()){return list.filter(r=>days?r.ts>end-days*DAY&&r.ts<=end:true)}
 function avg(l){if(!l.length)return null;const a=k=>{const v=l.map(r=>+r[k]).filter(Boolean);return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):0};return{sys:a('sys'),dia:a('dia'),pul:a('pul'),n:l.length}}
-function filtered(){return S.readings.filter(r=>!filt||r.med===filt)}
+function filtered(){return grouped().filter(r=>!filt||r.med===filt)}
 function drawChart(){
   const s=$('svg'),W=s.clientWidth,Hh=s.clientHeight;if(!W||!Hh)return;
   const list=inR(filtered(),range).sort((a,b)=>a.ts-b.ts);
@@ -511,13 +534,16 @@ function drawChart(){
 const ro=new ResizeObserver(()=>{if(view==='hist')drawChart()});ro.observe($('svg'));
 
 function renderHist(){
-  const all=[...S.readings].sort((a,b)=>b.ts-a.ts),l=inR(all,range),fl=inR(filtered(),range);
+  const all=grouped().reverse(),l=inR(all,range),fl=inR(filtered(),range);
   $('histSub').textContent=all.length?`${med(all.length)} en total`:'Todavía no hay mediciones';
   const per=range?`${range} días`:'todo';
   const st=(lab,a)=>`<div class="stat" style="border-left:4px solid ${a?`var(${CATS[cat(a.sys,a.dia)].c})`:'var(--line)'}"><div class="v">${a?a.sys+'/'+a.dia:'–'}</div><div class="l">${lab}${a?`<br>${med(a.n)}${a.pul?' · pulso '+a.pul:''}`:''}</div></div>`;
   $('stats').innerHTML=st(`Promedio, ${per}`,avg(fl))+st('Con medicación',avg(l.filter(r=>r.med==='con')))+st('Sin medicación',avg(l.filter(r=>r.med==='sin')))+st('Mañana (antes de 12 h)',avg(fl.filter(r=>new Date(r.ts).getHours()<12)));
   const shown=inR(filtered(),range).sort((a,b)=>b.ts-a.ts).slice(0,150);
-  $('log').innerHTML=shown.length?shown.map(r=>`<div class="lg"><div class="v" style="color:var(${CATS[cat(r.sys,r.dia)].c})">${+r.sys}/${+r.dia}</div><div class="d">${fmtD(r.ts)} ${fmtT(r.ts)}${r.pul?' · '+(+r.pul)+' lpm':''} ${r.med?`<span class="tag">${r.med==='con'?'con med.':'sin med.'}</span>`:''}${r.note?'<br>'+esc(r.note):''}</div><div><button class="ic" data-e="${esc(r.id)}">Editar</button><button class="ic" data-d="${esc(r.id)}">Borrar</button></div></div>`).join(''):'<p class="empty">No hay mediciones para este filtro.</p>';
+  const row=r=>`<div class="lg"><div class="v" style="color:var(${CATS[cat(r.sys,r.dia)].c})">${+r.sys}/${+r.dia}</div><div class="d">${fmtD(r.ts)} ${fmtT(r.ts)}${r.pul?' · '+(+r.pul)+' lpm':''} ${r.med?`<span class="tag">${r.med==='con'?'con med.':'sin med.'}</span>`:''}${r.note?'<br>'+esc(r.note):''}</div><div><button class="ic" data-e="${esc(r.id)}">Editar</button><button class="ic" data-d="${esc(r.id)}">Borrar</button></div></div>`;
+  const sub=p=>`<div class="lg sub"><div class="v">${+p.sys}/${+p.dia}</div><div class="d">${fmtT(p.ts)}${p.pul?' · '+(+p.pul)+' lpm':''}</div><div><button class="ic" data-e="${esc(p.id)}">Editar</button><button class="ic" data-d="${esc(p.id)}">Borrar</button></div></div>`;
+  const grp=r=>`<div class="lg"><div class="v" style="color:var(${CATS[cat(r.sys,r.dia)].c})">${r.sys}/${r.dia}</div><div class="d">${fmtD(r.ts)} ${fmtT(r.ts)}${r.pul?' · '+r.pul+' lpm':''} <span class="tag">promedio de ${r.parts.length}</span> ${r.med?`<span class="tag">${r.med==='con'?'con med.':'sin med.'}</span>`:''}${r.note?'<br>'+esc(r.note):''}</div><div></div></div>${r.parts.map(sub).join('')}`;
+  $('log').innerHTML=shown.length?shown.map(r=>r.parts.length>1?grp(r):row(r)).join(''):'<p class="empty">No hay mediciones para este filtro.</p>';
   $('legend').innerHTML=CATS.map(c=>`<span><i style="background:var(${c.c})"></i>${c.k}</span>`).join('')+'<span>Barra: de la mínima a la máxima · más clara: sin medicación · franja verde 80–120 · punteada 140/90</span>';
   $('ref').innerHTML=CATS.map((c,i)=>`<div class="med"><div>${pill(i)}</div><span>${c.r}</span></div>`).join('');
   $('report').textContent=report();
@@ -530,7 +556,7 @@ $('log').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
     toast(`Borrada ${r.sys}/${r.dia}`,()=>{S.readings.push(r);save();render()})}});
 
 function report(){
-  const l=inR(S.readings,30);if(!l.length)return'Sin mediciones en los últimos 30 días.';
+  const l=inR(grouped(),30);if(!l.length)return'Sin mediciones en los últimos 30 días.';
   const a=avg(l),con=avg(l.filter(r=>r.med==='con')),sin=avg(l.filter(r=>r.med==='sin')),am=avg(l.filter(r=>new Date(r.ts).getHours()<12)),pm=avg(l.filter(r=>new Date(r.ts).getHours()>=18));
   const mx=l.reduce((p,r)=>r.sys>p.sys?r:p),mn=l.reduce((p,r)=>r.sys<p.sys?r:p);
   const cnt=CATS.map((c,i)=>[c.k,l.filter(r=>cat(r.sys,r.dia)===i).length]).filter(x=>x[1]);
@@ -602,7 +628,28 @@ $('wipe').addEventListener('click',()=>{if(Date.now()-wipeArm>4000){wipeArm=Date
 /* ---------- comunes ---------- */
 function toast(t,undo){$('ttxt').textContent=t;undoFn=undo||null;$('tundo').style.display=undo?'':'none';$('toast').style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').style.display='none';undoFn=null},5000)}
 $('tundo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').style.display='none'});
-function render(){if(view==='hoy')renderHoy();if(view==='hist')renderHist();if(view==='aj')renderAj()}
+/* ---------- instalar ---------- */
+const INSTX='mi-presion-inst-x';
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let bip=null;
+const IOS_STEPS=`<li>Tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba${/CriOS/.test(navigator.userAgent)?', arriba a la derecha':', abajo'}).</li><li>Bajá y elegí <b>Agregar a pantalla de inicio</b>.</li><li>Tocá <b>Agregar</b>. Después abrí la app desde el ícono rojo con el corazón.</li>`;
+const OTHER_STEPS=`<li>Abrí el menú del navegador (⋮ arriba a la derecha).</li><li>Elegí <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li>`;
+function renderInst(){
+  const inst=standalone(),x=+localStorage.getItem(INSTX)||0;
+  $('inst').hidden=inst||(!bip&&!isIOS)||Date.now()-x<7*DAY;
+  $('instState').textContent=inst?'Ya estás usando la app instalada.':'Instalala para abrirla desde un ícono, como cualquier app.';
+  $('instBtn2').hidden=inst}
+async function doInstall(steps){
+  if(bip){try{bip.prompt();const c=await bip.userChoice;bip=null;if(c.outcome==='accepted')toast('Listo, Mi Presión quedó instalada');renderInst();return}catch(e){bip=null}}
+  const el=$(steps);el.innerHTML=isIOS?IOS_STEPS:OTHER_STEPS;el.hidden=!el.hidden}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;renderInst()});
+addEventListener('appinstalled',()=>{bip=null;renderInst()});
+$('instBtn').addEventListener('click',()=>doInstall('instSteps'));
+$('instBtn2').addEventListener('click',()=>doInstall('instSteps2'));
+$('instX').addEventListener('click',()=>{localStorage.setItem(INSTX,Date.now());renderInst()});
+
+function render(){renderInst();if(view==='hoy')renderHoy();if(view==='hist')renderHist();if(view==='aj')renderAj()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 setInterval(()=>{if(view==='hoy'&&!document.hidden)renderHoy()},60000);
 
