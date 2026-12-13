@@ -75,6 +75,11 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;color:var(--mut);
 .btn.pri{background:var(--red);border-color:var(--red);color:#fff;width:100%;font-size:19px;min-height:60px;margin-top:18px}
 .take{width:100%;margin-top:12px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;border-color:var(--red);color:var(--red)}
 .take svg{width:22px;height:22px}
+.tpanel{border:1.5px solid var(--line);border-radius:16px;padding:14px;margin-top:10px;display:grid;gap:8px}
+.tlab{font-weight:700;font-size:15px;margin:0}
+.tpanel input[type=time]{font:inherit;font-size:24px;font-weight:700;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);justify-self:start}
+.tperr{color:var(--c3);font-size:14px;margin:0;min-height:0}
+.pick .btn[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .pick .btn{flex:1 1 40%}
 [hidden]{display:none!important}
@@ -144,7 +149,13 @@ ol.fine{padding-left:20px;margin:6px 0}
   </div>
   <div class="card last" id="lastCard"></div>
   <button class="btn take" id="take" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M8.5 8.5l7 7"/></svg>Tomé la pastilla</button>
-  <div class="pick" id="takePick" hidden></div>
+  <div class="tpanel" id="takePick" hidden>
+    <div id="tpMedsW"><p class="tlab">¿Cuál tomaste?</p><div class="pick" id="tpMeds"></div></div>
+    <label class="tlab" for="tpTime">¿A qué hora?</label>
+    <input type="time" id="tpTime">
+    <p class="tperr" id="tpErr"></p>
+    <div class="row"><button class="btn sm pri2" id="tpOk" type="button">Confirmar</button><button class="btn sm" id="tpNo" type="button">Cancelar</button></div>
+  </div>
   <div class="alert" id="crisis" hidden><b>Valores muy altos.</b> Descansá 5 minutos y medí de nuevo. Si sigue por encima de 180/120, o tenés dolor de pecho, falta de aire, debilidad o problemas para hablar, llamá a emergencias.</div>
   <h2>Pendientes del día</h2>
   <div class="prog" id="prog"></div>
@@ -358,19 +369,29 @@ $('day').addEventListener('click',e=>{
   save();renderHoy();
   toast(prev?'Toma desmarcada':'Toma registrada '+fmtT(Date.now()),()=>{if(prev)S.doses[day][k]=prev;else delete S.doses[day][k];save();renderHoy()})});
 
-function takeNow(m){
-  const now=Date.now(),day=dkey(now),td=S.doses[day]=S.doses[day]||{};
+function takeAt(m,ts){
+  const day=dkey(ts),td=S.doses[day]=S.doses[day]||{};
   let k;
-  if(m){const pend=m.times.filter(hm=>!td[m.id+'@'+hm]).sort((a,b)=>Math.abs(at(now,a)-now)-Math.abs(at(now,b)-now));
-    k=pend.length&&Math.abs(at(now,pend[0])-now)<=6*H?m.id+'@'+pend[0]:m.id+'@+'+now}
-  else k='x@+'+now;
-  td[k]=now;$('takePick').hidden=true;save();renderHoy();
-  toast(`Toma${m?' de '+m.name:''} registrada ${fmtT(now)}`,()=>{delete td[k];save();renderHoy()})}
+  if(m){const pend=m.times.filter(hm=>!td[m.id+'@'+hm]).sort((a,b)=>Math.abs(at(ts,a)-ts)-Math.abs(at(ts,b)-ts));
+    k=pend.length&&Math.abs(at(ts,pend[0])-ts)<=6*H?m.id+'@'+pend[0]:m.id+'@+'+ts}
+  else k='x@+'+ts;
+  td[k]=ts;return()=>delete td[k]}
 $('take').addEventListener('click',()=>{
-  if(S.meds.length<2)return takeNow(S.meds[0]);
   const p=$('takePick');if(!p.hidden){p.hidden=true;return}
-  p.innerHTML=S.meds.map(m=>`<button class="btn sm" type="button" data-tm="${esc(m.id)}">${esc(m.name)}${m.dose?' '+esc(m.dose):''}</button>`).join('');p.hidden=false});
-$('takePick').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(b)takeNow(S.meds.find(m=>m.id===b.dataset.tm))});
+  $('tpMedsW').hidden=S.meds.length<2;
+  $('tpMeds').innerHTML=S.meds.map(m=>`<button class="btn sm" type="button" aria-pressed="false" data-tm="${esc(m.id)}">${esc(m.name)}${m.dose?' '+esc(m.dose):''}</button>`).join('');
+  const d=new Date();$('tpTime').value=pad(d.getHours())+':'+pad(d.getMinutes());$('tpErr').textContent='';p.hidden=false});
+$('tpMeds').addEventListener('click',e=>{const b=e.target.closest('[data-tm]');if(b){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');$('tpErr').textContent=''}});
+$('tpNo').addEventListener('click',()=>{$('takePick').hidden=true});
+$('tpOk').addEventListener('click',()=>{
+  const sel=S.meds.length<2?S.meds.slice(0,1):[...$('tpMeds').querySelectorAll('[aria-pressed=true]')].map(b=>S.meds.find(m=>m.id===b.dataset.tm)).filter(Boolean);
+  if(S.meds.length>1&&!sel.length){$('tpErr').textContent='Elegí qué remedio tomaste.';return}
+  const hm=$('tpTime').value;if(!hm){$('tpErr').textContent='Poné la hora.';return}
+  const now=Date.now();let ts=at(now,hm);if(ts>now+5*6e4)ts-=DAY;
+  const undos=(sel.length?sel:[null]).map(m=>takeAt(m,ts));
+  $('takePick').hidden=true;save();renderHoy();
+  const names=sel.map(m=>m.name).join(' y ');
+  toast(`Toma${names?' de '+names:''} registrada ${dkey(ts)===dkey(now)?'':'ayer '}${fmtT(ts)}`,()=>{undos.forEach(u=>u());save();renderHoy()})});
 
 /* ---------- medir ---------- */
 function inferMed(at=Date.now()){
@@ -639,8 +660,9 @@ let bip=null;
 const IOS_STEPS=`<li>Tocá el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba${/CriOS/.test(navigator.userAgent)?', arriba a la derecha':', abajo'}).</li><li>Bajá y elegí <b>Agregar a pantalla de inicio</b>.</li><li>Tocá <b>Agregar</b>. Después abrí la app desde el ícono rojo con el corazón.</li>`;
 const OTHER_STEPS=`<li>Abrí el menú del navegador (⋮ arriba a la derecha).</li><li>Elegí <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li>`;
 function renderInst(){
-  const inst=standalone(),x=+localStorage.getItem(INSTX)||0;
-  $('inst').hidden=inst||(!bip&&!isIOS)||Date.now()-x<7*DAY;
+  let x=0;try{x=+localStorage.getItem(INSTX)||0}catch(e){}
+  const inst=standalone();
+  $('inst').hidden=instOff||inst||(!bip&&!isIOS)||Date.now()-x<7*DAY;
   $('instState').textContent=inst?'Ya estás usando la app instalada.':'Instalala para abrirla desde un ícono, como cualquier app.';
   $('instBtn2').hidden=inst}
 async function doInstall(steps){
@@ -650,7 +672,8 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;renderInst()
 addEventListener('appinstalled',()=>{bip=null;renderInst()});
 $('instBtn').addEventListener('click',()=>doInstall('instSteps'));
 $('instBtn2').addEventListener('click',()=>doInstall('instSteps2'));
-$('instX').addEventListener('click',()=>{localStorage.setItem(INSTX,Date.now());renderInst()});
+let instOff=false;
+$('instX').addEventListener('click',()=>{instOff=true;$('inst').hidden=true;try{localStorage.setItem(INSTX,Date.now())}catch(e){}});
 
 function render(){renderInst();if(view==='hoy')renderHoy();if(view==='hist')renderHist();if(view==='aj')renderAj()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
